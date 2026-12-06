@@ -2,16 +2,19 @@ package com.bogarabbad.finapp.data.local.repository
 
 import android.database.sqlite.SQLiteConstraintException
 import com.bogarabbad.finapp.data.local.LocalUsuario
+import com.bogarabbad.finapp.data.local.dao.BitacoraDao
 import com.bogarabbad.finapp.data.local.dao.CuentaDao
 import com.bogarabbad.finapp.data.local.dao.MovimientoCategoriaDao
 import com.bogarabbad.finapp.data.local.dao.MovimientoDao
 import com.bogarabbad.finapp.data.local.db.FinAppDatabase
 import com.bogarabbad.finapp.data.local.db.SeedData
+import com.bogarabbad.finapp.data.local.model.BitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.Cuenta
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
 import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.MovimientoFiltro
+import com.bogarabbad.finapp.data.local.model.NuevaBitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +26,7 @@ class MovimientosRepository(
     private val categoriaDao get() = MovimientoCategoriaDao(db)
     private val movimientoDao get() = MovimientoDao(db)
     private val cuentaDao get() = CuentaDao(db)
+    private val bitacoraDao get() = BitacoraDao(db)
 
     suspend fun listCategorias(): List<MovimientoCategoria> = withContext(Dispatchers.IO) {
         categoriaDao.getAll()
@@ -71,9 +75,17 @@ class MovimientosRepository(
             movimientoDao.list(filtro)
         }
 
-    suspend fun listKardex(cuentaId: Long): List<CuentaKardexLinea> =
+    suspend fun listKardex(
+        cuentaId: Long,
+        fechaDesde: String? = null,
+        fechaHasta: String? = null,
+    ): List<CuentaKardexLinea> =
         withContext(Dispatchers.IO) {
-            movimientoDao.listKardex(cuentaId)
+            movimientoDao.listKardex(
+                cuentaId = cuentaId,
+                fechaDesde = fechaDesde,
+                fechaHasta = fechaHasta,
+            )
         }
 
     /**
@@ -84,6 +96,95 @@ class MovimientosRepository(
      * resultante sería < 0.
      */
     suspend fun crearMovimiento(nuevo: NuevoMovimiento): Long = withContext(Dispatchers.IO) {
+        insertMovimientoValidado(nuevo)
+    }
+
+    suspend fun listBitacoraPendientes(): List<BitacoraEntrada> = withContext(Dispatchers.IO) {
+        bitacoraDao.listPendientes()
+    }
+
+    /** Registra una previa (monto + descripción) sin impactar el kardex. */
+    suspend fun registrarBitacora(nueva: NuevaBitacoraEntrada): Long = withContext(Dispatchers.IO) {
+        require(nueva.monto > 0.0) { "El monto debe ser mayor a cero" }
+        require(nueva.direccion == 1 || nueva.direccion == -1) {
+            "La dirección debe ser Entrada (1) o Salida (-1)"
+        }
+        bitacoraDao.insert(
+            BitacoraEntrada(
+                usuarioId = LocalUsuario.ID,
+                monto = nueva.monto,
+                descripcion = nueva.descripcion?.trim()?.ifBlank { null },
+                direccion = nueva.direccion,
+            ),
+        )
+    }
+
+    suspend fun deleteBitacoraPendiente(id: Long) = withContext(Dispatchers.IO) {
+        val existing = bitacoraDao.getById(id) ?: error("No se encontró la entrada")
+        require(!existing.afectada) { "No se puede eliminar una bitácora ya afectada" }
+        val deleted = bitacoraDao.deletePendiente(id)
+        require(deleted > 0) { "No se pudo eliminar la entrada" }
+    }
+
+    /**
+     * Afecta una previa de bitácora: crea el movimiento contable y la marca
+     * como afectada. Hasta este momento no altera [CUENTAS.MONTO].
+     */
+    suspend fun afectarBitacora(
+        bitacoraId: Long,
+        cuentaId: Long,
+        categoriaId: Long,
+        descripcion: String?,
+        monto: Double? = null,
+    ): Long = withContext(Dispatchers.IO) {
+        val entrada = bitacoraDao.getById(bitacoraId)
+            ?: error("No se encontró la entrada de bitácora")
+        require(!entrada.afectada) { "La bitácora ya está afectada" }
+        val categoria = categoriaDao.getAll().firstOrNull { it.id == categoriaId }
+            ?: error("No se encontró la categoría")
+        require(categoria.direccion == 1 || categoria.direccion == -1) {
+            "Categoría con dirección inválida"
+        }
+        val montoFinal = monto ?: entrada.monto
+        require(montoFinal > 0.0) { "El monto debe ser mayor a cero" }
+
+        val nuevo = when (categoria.direccion) {
+            1 -> NuevoMovimiento(
+                cuentaOrigenId = null,
+                cuentaDestinoId = cuentaId,
+                categoriaId = categoriaId,
+                descripcion = descripcion,
+                monto = montoFinal,
+            )
+            else -> NuevoMovimiento(
+                cuentaOrigenId = cuentaId,
+                cuentaDestinoId = null,
+                categoriaId = categoriaId,
+                descripcion = descripcion,
+                monto = montoFinal,
+            )
+        }
+
+        db.beginTransaction()
+        try {
+            val movimientoId = insertMovimientoValidado(nuevo)
+            val linked = bitacoraDao.marcarAfectada(
+                id = bitacoraId,
+                movimientoId = movimientoId,
+                cuentaId = cuentaId,
+                categoriaId = categoriaId,
+                direccion = categoria.direccion,
+                descripcion = descripcion,
+            )
+            require(linked > 0) { "No se pudo marcar la bitácora como afectada" }
+            db.setTransactionSuccessful()
+            movimientoId
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun insertMovimientoValidado(nuevo: NuevoMovimiento): Long {
         require(nuevo.cuentaOrigenId != null || nuevo.cuentaDestinoId != null) {
             "El movimiento debe tener cuenta origen y/o destino"
         }
@@ -101,7 +202,7 @@ class MovimientosRepository(
             }
         }
 
-        movimientoDao.insert(
+        return movimientoDao.insert(
             nuevo.copy(descripcion = nuevo.descripcion?.trim()?.ifBlank { null }),
         )
     }

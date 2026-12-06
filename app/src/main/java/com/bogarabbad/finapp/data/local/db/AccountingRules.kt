@@ -26,6 +26,12 @@ package com.bogarabbad.finapp.data.local.db
  * - Ver columna calculada `AFECTADO` en la vista `V_CUENTAS_SALDOS`.
  * - Afectados: solo lectura (no editar/eliminar).
  *
+ * **BITACORA (previas de gasto/movimiento)**
+ * - Registro ágil fuera del kardex: solo monto + descripción.
+ * - Por defecto dirección salida (-1); no altera `CUENTAS.MONTO` hasta afectar.
+ * - Al **afectar** (desde Inicio) el usuario elige cuenta, concepto y descripción
+ *   final; se crea `MOVIMIENTO` y se vincula `BITACORA.MOVIMIENTO`.
+ *
  * **Cuenta principal (`CUENTAS.ES_PRINCIPAL`)**
  * - Como máximo una por `USUARIO_ID` (índice único parcial).
  * - Ancla prevista para el registro rápido de movimientos en la pantalla Inicio

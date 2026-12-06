@@ -1,0 +1,44 @@
+---
+description: Reglas estrictas de diseño UI/UX para Android moderno
+globs: "**/*.kt,**/*.xml,**/*.tsx"
+alwaysApply: false
+---
+
+# UI Osnova (FinApp)
+
+Personaliza `MaterialTheme` en `ui/theme/`. Prohibido el esquema morado de plantilla (`Purple40`/`Purple80`, `dynamicColor = true`) y cualquier color fuera de la paleta. Azul Osnova ocupa cerca del 10 % de la pantalla.
+
+## Color
+
+| Token | HEX | Uso |
+|---|---|---|
+| Grafito | `#0E0F12` | Fondo oscuro |
+| Carbón | `#15171C` | Texto principal en claro |
+| Pizarra | `#2A2F38` | Tarjetas oscuras |
+| Acero | `#6B7385` | Texto secundario en claro |
+| Niebla | `#E9EDF2` | Fondo claro; texto secundario en oscuro |
+| Blanco | `#FFFFFF` | Fondo claro; texto sobre oscuro |
+| Azul Osnova | `#00C2F0` | Acento en oscuro |
+| Azul Osnova profundo | `#0096C7` | Botones y títulos en claro |
+| Lima señal | `#B8F34A` | Éxito, solo estado |
+| Ámbar | `#FFB020` | Aviso, solo estado |
+| Coral | `#FF5A4E` | Error, solo estado |
+
+Botón principal en oscuro: fondo `#00C2F0`, texto `#0E0F12`. `#0096C7` sobre blanco solo en títulos o botones (≥ 19 sp en bold); nunca en texto chico. `#00C2F0` sobre blanco no es texto.
+
+## Tipo y copia
+
+Saira 700 en títulos, Manrope 400/500/700 en interfaz, JetBrains Mono en cifras y folios. Textos de UI en español de México, de tú, frases cortas. Llama a los azules «Azul Osnova» y «Azul Osnova profundo».
+
+## Superficie e interacción
+
+- Margen exterior ≥ `16.dp`. Radio de cards, sheets y botones: `16.dp`–`24.dp`. Borde `1.dp` translúcido y elevación baja.
+- Cada control tocable lleva feedback háptico (`HapticFeedbackType.TextHandleMove`) o escala con `animateFloatAsState`.
+- Cada cambio de estado o de pantalla usa `AnimatedVisibility`, `AnimatedContent` o `Crossfade`.
+- Íconos de línea, trazo 2 dp, un solo color: Carbón en claro; Blanco o Azul Osnova en oscuro.
+- El logotipo se usa desde sus archivos. No se redibuja, no se separa la O, no se deforma, no se rota y no lleva sombra ni degradado.
+
+```kotlin
+// ❌ Button(onClick = onSave) { Text("Guardar") }  // primary morado, sin feedback
+// ✅ onClick con háptico o escala; containerColor = Azul Osnova; contentColor = Grafito
+```

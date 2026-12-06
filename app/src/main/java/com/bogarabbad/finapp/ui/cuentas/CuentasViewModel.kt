@@ -14,6 +14,7 @@ data class CuentasUiState(
     val items: List<Cuenta> = emptyList(),
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
+    val refreshNonce: Int = 0,
 )
 
 class CuentasViewModel(
@@ -33,11 +34,15 @@ class CuentasViewModel(
                 repository.listCuentas()
             }.onSuccess { cuentas ->
                 _uiState.update {
-                    it.copy(items = cuentas, isLoading = false)
+                    it.copy(items = cuentas, isLoading = false, refreshNonce = it.refreshNonce + 1)
                 }
             }.onFailure { error ->
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = error.message ?: "Error al cargar")
+                    it.copy(
+                        isLoading = false,
+                        refreshNonce = it.refreshNonce + 1,
+                        errorMessage = error.message ?: "Error al cargar",
+                    )
                 }
             }
         }

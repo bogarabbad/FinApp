@@ -7,11 +7,16 @@ import com.bogarabbad.finapp.data.local.db.SeedData
 import com.bogarabbad.finapp.data.local.model.CategoriaCuenta
 import com.bogarabbad.finapp.data.local.model.Cuenta
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
+import com.bogarabbad.finapp.data.local.model.CuentaMetricasConcepto
+import com.bogarabbad.finapp.data.local.model.CuentaMetricasDia
 import com.bogarabbad.finapp.data.local.model.CuentaSaldo
 import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +37,8 @@ data class CuentaDetalleUiState(
     val saldosEstatus: List<CuentaSaldoEstatus> = emptyList(),
     val saldos: List<CuentaSaldo> = emptyList(),
     val kardex: List<CuentaKardexLinea> = emptyList(),
+    val kardexFechaDesde: String = "",
+    val kardexFechaHasta: String = "",
     val editingSaldo: CuentaSaldo? = null,
     val showSaldoEditor: Boolean = false,
     val ajusteSaldo: String = "",
@@ -62,6 +69,53 @@ data class CuentaDetalleUiState(
             !isAdjusting &&
             !isSaldoBusy &&
             (ajusteSaldo.replace(',', '.').toDoubleOrNull() != null)
+
+    val totalIngresos: Double
+        get() = kardex.sumOf { it.entrada }
+
+    val totalEgresos: Double
+        get() = kardex.sumOf { it.salida }
+
+    /** Ingresos y egresos agrupados por día (más reciente primero). */
+    val metricasPorDia: List<CuentaMetricasDia>
+        get() = kardex
+            .groupBy { it.fecha?.take(10).orEmpty().ifBlank { "Sin fecha" } }
+            .map { (fecha, lineas) ->
+                CuentaMetricasDia(
+                    fecha = fecha,
+                    ingresos = lineas.sumOf { it.entrada },
+                    egresos = lineas.sumOf { it.salida },
+                )
+            }
+            .sortedByDescending { it.fecha }
+
+    /** Gasto (salidas) desglosado por concepto de movimiento. */
+    val gastosPorConcepto: List<CuentaMetricasConcepto>
+        get() = kardex
+            .filter { it.salida > 0.0 }
+            .groupBy { it.concepto.ifBlank { "Sin concepto" } }
+            .map { (concepto, lineas) ->
+                CuentaMetricasConcepto(
+                    concepto = concepto,
+                    monto = lineas.sumOf { it.salida },
+                    movimientos = lineas.size,
+                )
+            }
+            .sortedByDescending { it.monto }
+
+    /** Ingresos (entradas) desglosados por concepto. */
+    val ingresosPorConcepto: List<CuentaMetricasConcepto>
+        get() = kardex
+            .filter { it.entrada > 0.0 }
+            .groupBy { it.concepto.ifBlank { "Sin concepto" } }
+            .map { (concepto, lineas) ->
+                CuentaMetricasConcepto(
+                    concepto = concepto,
+                    monto = lineas.sumOf { it.entrada },
+                    movimientos = lineas.size,
+                )
+            }
+            .sortedByDescending { it.monto }
 }
 
 class CuentaDetalleViewModel(
@@ -69,11 +123,37 @@ class CuentaDetalleViewModel(
     private val movimientosRepository: MovimientosRepository,
     private val cuentaId: Long,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(CuentaDetalleUiState(cuentaId = cuentaId))
+    private val _uiState = MutableStateFlow(
+        CuentaDetalleUiState(
+            cuentaId = cuentaId,
+            kardexFechaDesde = defaultKardexDesde(),
+            kardexFechaHasta = defaultKardexHasta(),
+        ),
+    )
     val uiState: StateFlow<CuentaDetalleUiState> = _uiState.asStateFlow()
 
     init {
         load()
+    }
+
+    fun setKardexFechaDesde(value: String) {
+        _uiState.update { it.copy(kardexFechaDesde = value) }
+        reloadKardex()
+    }
+
+    fun setKardexFechaHasta(value: String) {
+        _uiState.update { it.copy(kardexFechaHasta = value) }
+        reloadKardex()
+    }
+
+    fun clearKardexFechas() {
+        _uiState.update {
+            it.copy(
+                kardexFechaDesde = defaultKardexDesde(),
+                kardexFechaHasta = defaultKardexHasta(),
+            )
+        }
+        reloadKardex()
     }
 
     fun load() {
@@ -85,7 +165,7 @@ class CuentaDetalleViewModel(
                 if (cuentaId > 0L) {
                     val cuenta = cuentasRepository.getCuenta(cuentaId)
                         ?: error("No se encontró la cuenta")
-                    val kardex = movimientosRepository.listKardex(cuentaId)
+                    val kardex = fetchKardex(cuentaId)
                     val saldos = cuentasRepository.listSaldosByCuenta(cuentaId)
                     CuentaLoad(
                         categorias = categorias,
@@ -287,7 +367,7 @@ class CuentaDetalleViewModel(
                 cuentasRepository.afectarSaldo(item.id)
                 val cuenta = cuentasRepository.getCuenta(_uiState.value.cuentaId)
                     ?: error("No se encontró la cuenta")
-                val kardex = movimientosRepository.listKardex(cuenta.id)
+                val kardex = fetchKardex(cuenta.id)
                 val saldos = cuentasRepository.listSaldosByCuenta(cuenta.id)
                 Triple(cuenta, kardex, saldos)
             }.onSuccess { (cuenta, kardex, saldos) ->
@@ -356,7 +436,7 @@ class CuentaDetalleViewModel(
                 movimientosRepository.crearMovimiento(nuevo)
                 val cuenta = cuentasRepository.getCuenta(state.cuentaId)
                     ?: error("No se encontró la cuenta")
-                val kardex = movimientosRepository.listKardex(state.cuentaId)
+                val kardex = fetchKardex(state.cuentaId)
                 cuenta to kardex
             }.onSuccess { (cuenta, kardex) ->
                 val tipo = if (esEntrada) "entrada" else "salida"
@@ -425,6 +505,33 @@ class CuentaDetalleViewModel(
         _uiState.update { it.copy(successMessage = null) }
     }
 
+    private fun reloadKardex() {
+        val id = _uiState.value.cuentaId
+        if (id <= 0L) return
+        viewModelScope.launch {
+            runCatching { fetchKardex(id) }
+                .onSuccess { kardex ->
+                    _uiState.update { it.copy(kardex = kardex) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = error.message ?: "No se pudo filtrar el kardex",
+                        )
+                    }
+                }
+        }
+    }
+
+    private suspend fun fetchKardex(cuentaId: Long): List<CuentaKardexLinea> {
+        val state = _uiState.value
+        return movimientosRepository.listKardex(
+            cuentaId = cuentaId,
+            fechaDesde = state.kardexFechaDesde.ifBlank { null },
+            fechaHasta = state.kardexFechaHasta.ifBlank { null },
+        )
+    }
+
     private fun formatMontoInput(value: Double): String {
         return if (value == value.toLong().toDouble()) {
             value.toLong().toString()
@@ -460,6 +567,18 @@ class CuentaDetalleViewModel(
                     ) as T
                 }
             }
+        }
+
+        private fun defaultKardexDesde(): String {
+            val calendar = Calendar.getInstance()
+            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            calendar.set(Calendar.DAY_OF_MONTH, 1)
+            return format.format(calendar.time)
+        }
+
+        private fun defaultKardexHasta(): String {
+            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            return format.format(Calendar.getInstance().time)
         }
     }
 }

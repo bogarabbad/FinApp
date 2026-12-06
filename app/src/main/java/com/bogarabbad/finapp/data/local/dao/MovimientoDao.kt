@@ -54,20 +54,83 @@ class MovimientoDao(
             """.trimIndent(),
             args.toTypedArray(),
         ).use { cursor ->
-            return buildList {
+            val items = buildList {
                 while (cursor.moveToNext()) add(cursor.toMovimiento())
+            }
+            val saldos = runningBalancesAfter(usuarioId)
+            return items.map { movimiento ->
+                val after = saldos[movimiento.id]
+                movimiento.copy(
+                    saldoOrigenDespues = after?.saldoOrigen,
+                    saldoDestinoDespues = after?.saldoDestino,
+                )
             }
         }
     }
 
     /**
+     * Saldo contable de origen/destino inmediatamente después de cada movimiento,
+     * calculado sobre el historial completo (no solo el filtro de la lista).
+     */
+    private fun runningBalancesAfter(
+        usuarioId: Long = LocalUsuario.ID,
+    ): Map<Long, SaldosDespues> {
+        db.rawQuery(
+            """
+            SELECT ID, CUENTA_ORIGEN, CUENTA_DESTINO, MONTO
+            FROM MOVIMIENTO
+            WHERE USUARIO_ID = ?
+            ORDER BY CREADO_EN ASC, ID ASC
+            """.trimIndent(),
+            arrayOf(usuarioId.toString()),
+        ).use { cursor ->
+            val saldoByCuenta = mutableMapOf<Long, Double>()
+            val result = mutableMapOf<Long, SaldosDespues>()
+            val origenIndex = cursor.getColumnIndexOrThrow("CUENTA_ORIGEN")
+            val destinoIndex = cursor.getColumnIndexOrThrow("CUENTA_DESTINO")
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(cursor.getColumnIndexOrThrow("ID"))
+                val monto = cursor.getDouble(cursor.getColumnIndexOrThrow("MONTO"))
+                val origenId = if (cursor.isNull(origenIndex)) null else cursor.getLong(origenIndex)
+                val destinoId = if (cursor.isNull(destinoIndex)) null else cursor.getLong(destinoIndex)
+                var saldoOrigen: Double? = null
+                var saldoDestino: Double? = null
+                if (origenId != null) {
+                    val next = (saldoByCuenta[origenId] ?: 0.0) - monto
+                    saldoByCuenta[origenId] = next
+                    saldoOrigen = next
+                }
+                if (destinoId != null) {
+                    val next = (saldoByCuenta[destinoId] ?: 0.0) + monto
+                    saldoByCuenta[destinoId] = next
+                    saldoDestino = next
+                }
+                result[id] = SaldosDespues(saldoOrigen, saldoDestino)
+            }
+            return result
+        }
+    }
+
+    private data class SaldosDespues(
+        val saldoOrigen: Double?,
+        val saldoDestino: Double?,
+    )
+
+    /**
      * Kardex de una cuenta en orden cronológico, con saldo acumulado.
      * Entrada = CUENTA_DESTINO; salida = CUENTA_ORIGEN.
+     *
+     * El saldo se calcula con el historial completo; [fechaDesde]/[fechaHasta]
+     * solo filtran qué líneas se devuelven (formato `yyyy-MM-dd`).
      */
     fun listKardex(
         cuentaId: Long,
+        fechaDesde: String? = null,
+        fechaHasta: String? = null,
         usuarioId: Long = LocalUsuario.ID,
     ): List<CuentaKardexLinea> {
+        val desde = fechaDesde?.trim()?.takeIf { it.isNotEmpty() }
+        val hasta = fechaHasta?.trim()?.takeIf { it.isNotEmpty() }
         db.rawQuery(
             """
             SELECT
@@ -88,7 +151,7 @@ class MovimientoDao(
             arrayOf(usuarioId.toString(), cuentaId.toString(), cuentaId.toString()),
         ).use { cursor ->
             var saldo = 0.0
-            return buildList {
+            val lineas = buildList {
                 while (cursor.moveToNext()) {
                     val origenIndex = cursor.getColumnIndexOrThrow("CUENTA_ORIGEN")
                     val destinoIndex = cursor.getColumnIndexOrThrow("CUENTA_DESTINO")
@@ -115,6 +178,11 @@ class MovimientoDao(
                         ),
                     )
                 }
+            }
+            if (desde == null && hasta == null) return lineas
+            return lineas.filter { linea ->
+                val dia = linea.fecha?.take(10).orEmpty()
+                (desde == null || dia >= desde) && (hasta == null || dia <= hasta)
             }
         }
     }

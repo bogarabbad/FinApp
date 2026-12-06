@@ -1,8 +1,10 @@
 package com.bogarabbad.finapp.ui.cuentas
 
-import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,37 +38,49 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
+import com.bogarabbad.finapp.data.local.model.CuentaMetricasConcepto
+import com.bogarabbad.finapp.data.local.model.CuentaMetricasDia
 import com.bogarabbad.finapp.data.local.model.CuentaSaldo
 import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
+import com.bogarabbad.finapp.ui.components.DateField
+import com.bogarabbad.finapp.ui.components.OsnovaAmount
+import com.bogarabbad.finapp.ui.components.OsnovaAmountTone
+import com.bogarabbad.finapp.ui.components.OsnovaButton
+import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
+import com.bogarabbad.finapp.ui.components.OsnovaEmptyState
+import com.bogarabbad.finapp.ui.components.OsnovaMessageEffect
+import com.bogarabbad.finapp.ui.components.OsnovaShimmerList
+import com.bogarabbad.finapp.ui.components.OsnovaTabRow
+import com.bogarabbad.finapp.ui.theme.OsnovaType
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
 
-private val ColFecha = 118.dp
-private val ColConcepto = 120.dp
-private val ColDescripcion = 160.dp
-private val ColMonto = 100.dp
+private enum class CuentaDetalleTab(val label: String) {
+    Cuenta("Cuenta"),
+    Movimientos("Movimientos"),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +95,8 @@ fun CuentaDetalleScreen(
         @Suppress("DEPRECATION")
         NumberFormat.getCurrencyInstance(Locale("es", "MX"))
     }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val tabs = CuentaDetalleTab.entries
 
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
@@ -91,6 +105,10 @@ fun CuentaDetalleScreen(
     LaunchedEffect(state.dataChanged) {
         if (state.dataChanged) onDataChanged()
     }
+    OsnovaMessageEffect(
+        errorMessage = state.errorMessage,
+        successMessage = state.successMessage,
+    )
 
     Scaffold(
         topBar = {
@@ -115,12 +133,11 @@ fun CuentaDetalleScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
-                    contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    OsnovaShimmerList()
                 }
             }
-            else -> {
+            state.isNew -> {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -136,7 +153,7 @@ fun CuentaDetalleScreen(
                     item {
                         CuentaDetalleForm(
                             state = state,
-                            montoLabel = if (!state.isNew) currency.format(state.monto) else null,
+                            montoLabel = null,
                             currency = currency,
                             onClaveChange = viewModel::setClave,
                             onNombreChange = viewModel::setNombre,
@@ -151,67 +168,39 @@ fun CuentaDetalleScreen(
                             onCancel = onBack,
                         )
                     }
-
-                    if (!state.isNew) {
-                        item {
-                            Spacer(Modifier.height(8.dp))
-                            SaldosEnProcesoHeader(
-                                enabled = !state.isSaldoBusy,
-                                onAdd = viewModel::startCreateSaldo,
-                            )
-                        }
-
-                        if (state.saldos.isEmpty()) {
-                            item {
-                                Text(
-                                    text = "No hay saldos en proceso para esta cuenta.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            items(
-                                count = state.saldos.size,
-                                key = { index -> "saldo-${state.saldos[index].id}" },
-                            ) { index ->
-                                val saldo = state.saldos[index]
-                                CuentaSaldoRow(
-                                    item = saldo,
-                                    montoLabel = currency.format(saldo.monto),
-                                    busy = state.isSaldoBusy,
-                                    onEdit = { viewModel.startEditSaldo(saldo) },
-                                    onAfectar = { viewModel.afectarSaldo(saldo) },
-                                    onDelete = { viewModel.deleteSaldo(saldo) },
-                                )
-                            }
-                        }
-
-                        item {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "Kardex",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "Historial de entradas, salidas y saldo acumulado.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        if (state.kardex.isEmpty()) {
-                            item {
-                                Text(
-                                    text = "Sin movimientos en el kardex.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            item {
-                                KardexTable(
-                                    lineas = state.kardex,
+                }
+            }
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    OsnovaTabRow(
+                        tabs = tabs.map { it.label },
+                        selectedIndex = selectedTab,
+                        onSelect = { selectedTab = it },
+                    )
+                    AnimatedContent(
+                        targetState = tabs[selectedTab],
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        modifier = Modifier.weight(1f),
+                        label = "cuentaDetalleTab",
+                    ) { tab ->
+                        when (tab) {
+                            CuentaDetalleTab.Cuenta -> {
+                                CuentaTabContent(
+                                    state = state,
                                     currency = currency,
+                                    viewModel = viewModel,
+                                    onBack = onBack,
+                                )
+                            }
+                            CuentaDetalleTab.Movimientos -> {
+                                MovimientosTabContent(
+                                    state = state,
+                                    currency = currency,
+                                    viewModel = viewModel,
                                 )
                             }
                         }
@@ -522,7 +511,7 @@ private fun CuentaDetalleForm(
             )
             Text(
                 text = montoLabel,
-                style = MaterialTheme.typography.headlineSmall,
+                style = OsnovaType.figureLarge,
                 color = if (state.monto < 0.0) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -577,13 +566,14 @@ private fun CuentaDetalleForm(
                     },
                 )
             }
-            OutlinedButton(
+            OsnovaButton(
+                text = "Ajustar saldo",
                 onClick = onAjustarSaldo,
                 enabled = state.canAjustarSaldo,
+                loading = state.isAdjusting,
+                style = OsnovaButtonStyle.Secondary,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (state.isAdjusting) "Ajustando…" else "Ajustar saldo")
-            }
+            )
         }
 
         OutlinedTextField(
@@ -686,151 +676,498 @@ private fun CuentaDetalleForm(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Button(
+        OsnovaButton(
+            text = "Guardar",
             onClick = onSave,
             enabled = state.canSave,
+            loading = state.isSaving,
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (state.isSaving) "Guardando…" else "Guardar")
-        }
-        TextButton(
+        )
+        OsnovaButton(
+            text = "Cancelar",
             onClick = onCancel,
             enabled = !state.isSaving,
+            style = OsnovaButtonStyle.Text,
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Cancelar")
-        }
+        )
     }
 }
 
 @Composable
-private fun KardexTable(
-    lineas: List<CuentaKardexLinea>,
+private fun CuentaTabContent(
+    state: CuentaDetalleUiState,
     currency: NumberFormat,
+    viewModel: CuentaDetalleViewModel,
+    onBack: () -> Unit,
 ) {
-    val scroll = rememberScrollState()
-    Surface(
-        tonalElevation = 1.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = MaterialTheme.shapes.medium,
-            ),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 24.dp,
+            end = 24.dp,
+            top = 16.dp,
+            bottom = 32.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .horizontalScroll(scroll)
-                .padding(vertical = 4.dp),
-        ) {
-            KardexHeaderRow()
-            HorizontalDivider()
-            lineas.forEachIndexed { index, linea ->
-                KardexDataRow(linea = linea, currency = currency)
-                if (index < lineas.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                }
+        item {
+            CuentaDetalleForm(
+                state = state,
+                montoLabel = currency.format(state.monto),
+                currency = currency,
+                onClaveChange = viewModel::setClave,
+                onNombreChange = viewModel::setNombre,
+                onDescripcionChange = viewModel::setDescripcion,
+                onCategoriaChange = viewModel::setCategoriaId,
+                onEsPrincipalChange = viewModel::setEsPrincipal,
+                onPermiteNegativosChange = viewModel::setPermiteNegativos,
+                onAjusteSaldoChange = viewModel::setAjusteSaldo,
+                onAjusteDescripcionChange = viewModel::setAjusteDescripcion,
+                onAjustarSaldo = viewModel::ajustarSaldo,
+                onSave = viewModel::save,
+                onCancel = onBack,
+            )
+        }
+        item {
+            Spacer(Modifier.height(8.dp))
+            SaldosEnProcesoHeader(
+                enabled = !state.isSaldoBusy,
+                onAdd = viewModel::startCreateSaldo,
+            )
+        }
+        if (state.saldos.isEmpty()) {
+            item {
+                OsnovaEmptyState(
+                    title = "Sin apartados",
+                    message = "No hay saldos en proceso para esta cuenta.",
+                )
+            }
+        } else {
+            items(
+                count = state.saldos.size,
+                key = { index -> "saldo-${state.saldos[index].id}" },
+            ) { index ->
+                val saldo = state.saldos[index]
+                CuentaSaldoRow(
+                    item = saldo,
+                    montoLabel = currency.format(saldo.monto),
+                    busy = state.isSaldoBusy,
+                    onEdit = { viewModel.startEditSaldo(saldo) },
+                    onAfectar = { viewModel.afectarSaldo(saldo) },
+                    onDelete = { viewModel.deleteSaldo(saldo) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun KardexHeaderRow() {
-    Row(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun MovimientosTabContent(
+    state: CuentaDetalleUiState,
+    currency: NumberFormat,
+    viewModel: CuentaDetalleViewModel,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 24.dp,
+            end = 24.dp,
+            top = 16.dp,
+            bottom = 32.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        KardexHeaderCell("Fecha", ColFecha)
-        KardexHeaderCell("Concepto", ColConcepto)
-        KardexHeaderCell("Descripción", ColDescripcion)
-        KardexHeaderCell("Entrada", ColMonto, TextAlign.End)
-        KardexHeaderCell("Salida", ColMonto, TextAlign.End)
-        KardexHeaderCell("Saldo", ColMonto, TextAlign.End)
+        item {
+            Text(
+                text = "Métricas y kardex",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = "Filtra por rango de fechas para ver ingresos, egresos y el historial.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            KardexDateFilters(
+                fechaDesde = state.kardexFechaDesde,
+                fechaHasta = state.kardexFechaHasta,
+                onFechaDesdeChange = viewModel::setKardexFechaDesde,
+                onFechaHastaChange = viewModel::setKardexFechaHasta,
+                onClear = viewModel::clearKardexFechas,
+            )
+        }
+
+        item {
+            MetricasTotalesRow(
+                ingresos = state.totalIngresos,
+                egresos = state.totalEgresos,
+                currency = currency,
+            )
+        }
+
+        item {
+            Text(
+                text = "Por día",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (state.metricasPorDia.isEmpty()) {
+            item {
+                Text(
+                    text = "Sin movimientos en el rango seleccionado.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            items(
+                items = state.metricasPorDia,
+                key = { "dia-${it.fecha}" },
+            ) { dia ->
+                MetricasDiaRow(dia = dia, currency = currency)
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Gasto por concepto",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (state.gastosPorConcepto.isEmpty()) {
+            item {
+                Text(
+                    text = "Sin egresos en el rango.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            items(
+                items = state.gastosPorConcepto,
+                key = { "gasto-${it.concepto}" },
+            ) { item ->
+                MetricasConceptoRow(
+                    item = item,
+                    currency = currency,
+                    isGasto = true,
+                )
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Ingreso por concepto",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (state.ingresosPorConcepto.isEmpty()) {
+            item {
+                Text(
+                    text = "Sin ingresos en el rango.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            items(
+                items = state.ingresosPorConcepto,
+                key = { "ingreso-${it.concepto}" },
+            ) { item ->
+                MetricasConceptoRow(
+                    item = item,
+                    currency = currency,
+                    isGasto = false,
+                )
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Kardex",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = "Historial de entradas, salidas y saldo acumulado.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (state.kardex.isEmpty()) {
+            item {
+                Text(
+                    text = "Sin movimientos en el rango seleccionado.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            items(
+                items = state.kardex.asReversed(),
+                key = { "kardex-${it.movimientoId}" },
+            ) { linea ->
+                KardexRow(linea = linea, currency = currency)
+            }
+        }
     }
 }
 
 @Composable
-private fun KardexDataRow(
-    linea: CuentaKardexLinea,
+private fun MetricasTotalesRow(
+    ingresos: Double,
+    egresos: Double,
     currency: NumberFormat,
 ) {
     Row(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        KardexCell(linea.fecha.orEmpty(), ColFecha)
-        KardexCell(linea.concepto, ColConcepto)
-        KardexCell(linea.descripcion.orEmpty().ifBlank { "—" }, ColDescripcion)
-        KardexCell(
-            text = if (linea.entrada > 0.0) currency.format(linea.entrada) else "—",
-            width = ColMonto,
-            align = TextAlign.End,
-            color = if (linea.entrada > 0.0) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-        KardexCell(
-            text = if (linea.salida > 0.0) currency.format(linea.salida) else "—",
-            width = ColMonto,
-            align = TextAlign.End,
-            color = if (linea.salida > 0.0) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-        KardexCell(
-            text = currency.format(linea.saldo),
-            width = ColMonto,
-            align = TextAlign.End,
-            fontWeight = FontWeight.SemiBold,
-            color = if (linea.saldo < 0.0) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
+        Surface(
+            tonalElevation = 1.dp,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f),
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = "Ingresos",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = currency.format(ingresos),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Surface(
+            tonalElevation = 1.dp,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f),
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = "Egresos",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = currency.format(egresos),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun KardexHeaderCell(
-    text: String,
-    width: Dp,
-    align: TextAlign = TextAlign.Start,
+private fun MetricasDiaRow(
+    dia: CuentaMetricasDia,
+    currency: NumberFormat,
 ) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold,
-        textAlign = align,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width(width),
-    )
+    Surface(
+        tonalElevation = 1.dp,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = dia.fecha,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Ingresos: ${currency.format(dia.ingresos)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Egresos: ${currency.format(dia.egresos)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
 }
 
 @Composable
-private fun KardexCell(
-    text: String,
-    width: Dp,
-    align: TextAlign = TextAlign.Start,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    fontWeight: FontWeight? = null,
+private fun MetricasConceptoRow(
+    item: CuentaMetricasConcepto,
+    currency: NumberFormat,
+    isGasto: Boolean,
 ) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = fontWeight,
-        color = color,
-        textAlign = align,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width(width),
-    )
+    Surface(
+        tonalElevation = 1.dp,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.concepto,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = "${item.movimientos} movimiento${if (item.movimientos == 1) "" else "s"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = currency.format(item.monto),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isGasto) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun KardexDateFilters(
+    fechaDesde: String,
+    fechaHasta: String,
+    onFechaDesdeChange: (String) -> Unit,
+    onFechaHastaChange: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            DateField(
+                value = fechaDesde,
+                onValueChange = onFechaDesdeChange,
+                label = "Desde",
+                allowClear = true,
+                modifier = Modifier.weight(1f),
+            )
+            DateField(
+                value = fechaHasta,
+                onValueChange = onFechaHastaChange,
+                label = "Hasta",
+                allowClear = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        TextButton(onClick = onClear) {
+            Text("Mes actual")
+        }
+    }
+}
+
+@Composable
+private fun KardexRow(
+    linea: CuentaKardexLinea,
+    currency: NumberFormat,
+) {
+    val esEntrada = linea.entrada > 0.0
+    val monto = if (esEntrada) linea.entrada else linea.salida
+    val montoLabel = if (esEntrada) {
+        "+${currency.format(monto)}"
+    } else {
+        "−${currency.format(monto)}"
+    }
+    val montoColor = if (esEntrada) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.error
+    }
+    val saldoColor = if (linea.saldo < 0.0) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    Surface(
+        tonalElevation = 1.dp,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = linea.concepto,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (!linea.descripcion.isNullOrBlank()) {
+                        Text(
+                            text = linea.descripcion,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = linea.fecha.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Monto",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = montoLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = montoColor,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (esEntrada) "Entrada" else "Salida",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Saldo: ${currency.format(linea.saldo)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = saldoColor,
+                )
+            }
+        }
+    }
 }

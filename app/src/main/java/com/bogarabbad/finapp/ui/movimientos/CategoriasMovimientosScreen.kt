@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -30,6 +30,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.db.SeedData
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.CrudListScaffold
+import com.bogarabbad.finapp.ui.components.OsnovaButton
+import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
+import com.bogarabbad.finapp.ui.components.OsnovaFilterChip
+import com.bogarabbad.finapp.ui.components.OsnovaFormSheet
+import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
+import com.bogarabbad.finapp.ui.components.osnovaPress
+import androidx.compose.ui.platform.LocalHapticFeedback
 
 @Composable
 fun CategoriasMovimientosScreen(
@@ -44,8 +51,13 @@ fun CategoriasMovimientosScreen(
         errorMessage = state.errorMessage,
         onClearError = viewModel::clearError,
         onAddClick = viewModel::startCreate,
-        emptyMessage = "No hay categorías de movimiento. Agrega la primera.",
+        emptyTitle = "Sin categorías",
+        emptyMessage = "Agrega la primera para clasificar movimientos.",
         itemKey = { it.id },
+        onRefresh = viewModel::refresh,
+        refreshNonce = state.refreshNonce,
+        canSwipeDelete = { !SeedData.isProtectedMovimientoCategoria(it.id) },
+        onSwipeDelete = { pendingDelete = it },
     ) { item ->
         CategoriaMovimientoRow(
             item = item,
@@ -92,17 +104,9 @@ private fun CategoriaMovimientoRow(
 ) {
     val direccionLabel = if (item.direccion == 1) "Entrada" else "Salida"
 
-    Surface(
-        tonalElevation = 1.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val haptic = LocalHapticFeedback.current
+    OsnovaPressableCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.nombre, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -119,8 +123,11 @@ private fun CategoriaMovimientoRow(
                 }
             }
             if (canDelete) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                IconButton(onClick = {
+                    haptic.osnovaPress()
+                    onDelete()
+                }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Eliminar")
                 }
             }
         }
@@ -138,56 +145,54 @@ private fun CategoriaMovimientoEditorDialog(
     var descripcion by remember(initial.id) { mutableStateOf(initial.descripcion.orEmpty()) }
     var direccion by remember(initial.id) { mutableIntStateOf(initial.direccion) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(if (initial.id == 0L) "Nueva categoría" else "Editar categoría")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = clave,
-                    onValueChange = { clave = it },
-                    label = { Text("Clave") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = nombre,
-                    onValueChange = { nombre = it },
-                    label = { Text("Nombre") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = descripcion,
-                    onValueChange = { descripcion = it },
-                    label = { Text("Descripción") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Dirección", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = direccion == 1,
-                        onClick = { direccion = 1 },
-                        label = { Text("Entrada") },
-                    )
-                    FilterChip(
-                        selected = direccion == -1,
-                        onClick = { direccion = -1 },
-                        label = { Text("Salida") },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(clave, nombre, descripcion, direccion) },
-                enabled = clave.isNotBlank() && nombre.isNotBlank(),
-            ) { Text("Guardar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        },
-    )
+    OsnovaFormSheet(
+        title = if (initial.id == 0L) "Nueva categoría" else "Editar categoría",
+        onDismiss = onDismiss,
+    ) {
+        OutlinedTextField(
+            value = clave,
+            onValueChange = { clave = it },
+            label = { Text("Clave") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = nombre,
+            onValueChange = { nombre = it },
+            label = { Text("Nombre") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = descripcion,
+            onValueChange = { descripcion = it },
+            label = { Text("Descripción") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("Dirección", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OsnovaFilterChip(
+                label = "Entrada",
+                selected = direccion == 1,
+                onClick = { direccion = 1 },
+            )
+            OsnovaFilterChip(
+                label = "Salida",
+                selected = direccion == -1,
+                onClick = { direccion = -1 },
+            )
+        }
+        OsnovaButton(
+            text = "Guardar",
+            onClick = { onSave(clave, nombre, descripcion, direccion) },
+            enabled = clave.isNotBlank() && nombre.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OsnovaButton(
+            text = "Cancelar",
+            onClick = onDismiss,
+            style = OsnovaButtonStyle.Text,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }

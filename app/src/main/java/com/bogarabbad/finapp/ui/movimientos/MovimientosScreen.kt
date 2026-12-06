@@ -1,36 +1,56 @@
 package com.bogarabbad.finapp.ui.movimientos
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.DateField
+import com.bogarabbad.finapp.ui.components.OsnovaAmount
+import com.bogarabbad.finapp.ui.components.OsnovaButton
+import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
+import com.bogarabbad.finapp.ui.components.OsnovaCard
+import com.bogarabbad.finapp.ui.components.OsnovaEmptyState
+import com.bogarabbad.finapp.ui.components.OsnovaFilterChip
+import com.bogarabbad.finapp.ui.components.OsnovaFormSheet
+import com.bogarabbad.finapp.ui.components.OsnovaMessageEffect
+import com.bogarabbad.finapp.ui.components.OsnovaShimmerList
+import com.bogarabbad.finapp.ui.components.amountTone
+import com.bogarabbad.finapp.ui.components.osnovaThreshold
+import com.bogarabbad.finapp.ui.theme.OsnovaType
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MovimientosScreen(
     viewModel: MovimientosViewModel,
@@ -40,13 +60,88 @@ fun MovimientosScreen(
         @Suppress("DEPRECATION")
         NumberFormat.getCurrencyInstance(Locale("es", "MX"))
     }
+    val haptic = LocalHapticFeedback.current
+    var refreshing by remember { mutableStateOf(false) }
+    var showFilters by remember { mutableStateOf(false) }
+    val appeared = remember { mutableSetOf<Long>() }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
     }
+    LaunchedEffect(state.refreshNonce) {
+        refreshing = false
+    }
+    OsnovaMessageEffect(errorMessage = state.errorMessage)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        MovimientosFilters(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OsnovaButton(
+                text = "Filtros",
+                onClick = { showFilters = true },
+                style = OsnovaButtonStyle.Secondary,
+            )
+        }
+
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                haptic.osnovaThreshold()
+                refreshing = true
+                viewModel.refresh()
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            when {
+                state.isLoading && state.items.isEmpty() -> OsnovaShimmerList()
+                state.items.isEmpty() -> {
+                    OsnovaEmptyState(
+                        title = "Sin movimientos",
+                        message = "No hay movimientos con estos filtros. Ajusta el rango o registra uno en Inicio.",
+                        icon = Icons.Outlined.ReceiptLong,
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        itemsIndexed(state.items, key = { _, item -> item.id }) { index, item ->
+                            val progress = remember(item.id) {
+                                Animatable(if (appeared.contains(item.id)) 1f else 0f)
+                            }
+                            LaunchedEffect(item.id) {
+                                if (!appeared.contains(item.id)) {
+                                    delay((index.coerceAtMost(8) * 36).toLong())
+                                    progress.animateTo(1f, tween(240))
+                                    appeared.add(item.id)
+                                }
+                            }
+                            MovimientoRow(
+                                item = item,
+                                montoLabel = formatSignedMonto(item, currency),
+                                currency = currency,
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = progress.value
+                                    translationY = (1f - progress.value) * 18.dp.toPx()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showFilters) {
+        MovimientosFiltersSheet(
             fechaDesde = state.fechaDesde,
             fechaHasta = state.fechaHasta,
             categoriaId = state.categoriaId,
@@ -55,39 +150,8 @@ fun MovimientosScreen(
             onFechaHastaChange = viewModel::setFechaHasta,
             onCategoriaChange = viewModel::setCategoriaId,
             onClear = viewModel::clearFilters,
+            onDismiss = { showFilters = false },
         )
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                state.isLoading && state.items.isEmpty() -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                state.items.isEmpty() -> {
-                    Text(
-                        text = "No hay movimientos con estos filtros.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(24.dp),
-                    )
-                }
-                else -> {
-                    LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(state.items, key = { it.id }) { item ->
-                            MovimientoRow(
-                                item = item,
-                                montoLabel = formatSignedMonto(item, currency),
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 
     if (state.errorMessage != null) {
@@ -102,8 +166,9 @@ fun MovimientosScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MovimientosFilters(
+private fun MovimientosFiltersSheet(
     fechaDesde: String,
     fechaHasta: String,
     categoriaId: Long?,
@@ -112,53 +177,54 @@ private fun MovimientosFilters(
     onFechaHastaChange: (String) -> Unit,
     onCategoriaChange: (Long?) -> Unit,
     onClear: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    Surface(tonalElevation = 1.dp) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    OsnovaFormSheet(title = "Filtros", onDismiss = onDismiss) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Filtros", style = MaterialTheme.typography.titleSmall)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                DateField(
-                    value = fechaDesde,
-                    onValueChange = onFechaDesdeChange,
-                    label = "Desde",
-                    modifier = Modifier.weight(1f),
+            DateField(
+                value = fechaDesde,
+                onValueChange = onFechaDesdeChange,
+                label = "Desde",
+                modifier = Modifier.weight(1f),
+            )
+            DateField(
+                value = fechaHasta,
+                onValueChange = onFechaHastaChange,
+                label = "Hasta",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            OsnovaFilterChip(
+                label = "Todas",
+                selected = categoriaId == null,
+                onClick = { onCategoriaChange(null) },
+            )
+            categorias.forEach { categoria ->
+                OsnovaFilterChip(
+                    label = categoria.nombre,
+                    selected = categoriaId == categoria.id,
+                    onClick = { onCategoriaChange(categoria.id) },
                 )
-                DateField(
-                    value = fechaHasta,
-                    onValueChange = onFechaHastaChange,
-                    label = "Hasta",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onClear) { Text("Limpiar filtros") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = categoriaId == null,
-                    onClick = { onCategoriaChange(null) },
-                    label = { Text("Todas") },
-                )
-                categorias.forEach { categoria ->
-                    FilterChip(
-                        selected = categoriaId == categoria.id,
-                        onClick = { onCategoriaChange(categoria.id) },
-                        label = { Text(categoria.nombre) },
-                    )
-                }
             }
         }
+        OsnovaButton(
+            text = "Limpiar filtros",
+            onClick = onClear,
+            style = OsnovaButtonStyle.Text,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OsnovaButton(
+            text = "Listo",
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -166,23 +232,22 @@ private fun MovimientosFilters(
 private fun MovimientoRow(
     item: Movimiento,
     montoLabel: String,
+    currency: NumberFormat,
+    modifier: Modifier = Modifier,
 ) {
     val cuentasLabel = buildString {
         item.cuentaOrigenNombre?.let { append("De: "); append(it) }
         if (item.cuentaOrigenNombre != null && item.cuentaDestinoNombre != null) append(" · ")
         item.cuentaDestinoNombre?.let { append("A: "); append(it) }
     }
+    val saldosLabel = buildSaldosLabel(item, currency)
 
-    Surface(
-        tonalElevation = 1.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+    OsnovaCard(modifier = modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = item.categoriaNombre ?: item.categoriaClave.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
@@ -201,29 +266,48 @@ private fun MovimientoRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (saldosLabel.isNotBlank()) {
+                    Text(
+                        text = saldosLabel,
+                        style = OsnovaType.figure,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     text = item.creadoEn.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
+            OsnovaAmount(
                 text = montoLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = when (item.categoriaDireccion) {
-                    1 -> MaterialTheme.colorScheme.primary
-                    -1 -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
+                tone = amountTone(item.categoriaDireccion),
             )
         }
     }
 }
 
+private fun buildSaldosLabel(item: Movimiento, currency: NumberFormat): String {
+    val parts = buildList {
+        if (item.saldoOrigenDespues != null && !item.cuentaOrigenNombre.isNullOrBlank()) {
+            add("Saldo ${item.cuentaOrigenNombre}: ${currency.format(item.saldoOrigenDespues)}")
+        } else if (item.saldoOrigenDespues != null) {
+            add("Saldo origen: ${currency.format(item.saldoOrigenDespues)}")
+        }
+        if (item.saldoDestinoDespues != null && !item.cuentaDestinoNombre.isNullOrBlank()) {
+            add("Saldo ${item.cuentaDestinoNombre}: ${currency.format(item.saldoDestinoDespues)}")
+        } else if (item.saldoDestinoDespues != null) {
+            add("Saldo destino: ${currency.format(item.saldoDestinoDespues)}")
+        }
+    }
+    return parts.joinToString(" · ")
+}
+
 private fun formatSignedMonto(item: Movimiento, currency: NumberFormat): String {
     val formatted = currency.format(item.monto)
     return when (item.categoriaDireccion) {
-        -1 -> "-$formatted"
+        -1 -> "−$formatted"
+        1 -> "+$formatted"
         else -> formatted
     }
 }

@@ -23,6 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.bogarabbad.finapp.ui.components.osnovaPress
+import com.bogarabbad.finapp.ui.components.osnovaConfirm
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -56,6 +59,7 @@ fun DateField(
     var showPicker by remember { mutableStateOf(false) }
     val displayValue = remember(value) { formatForDisplay(value) }
     val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
 
     Box(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -84,7 +88,10 @@ fun DateField(
                     enabled = enabled,
                     indication = null,
                     interactionSource = interactionSource,
-                ) { showPicker = true },
+                ) {
+                    haptic.osnovaPress()
+                    showPicker = true
+                },
         )
     }
 
@@ -99,6 +106,7 @@ fun DateField(
                     onClick = {
                         val selected = pickerState.selectedDateMillis
                         if (selected != null) {
+                            haptic.osnovaConfirm()
                             onValueChange(formatFromUtcMillis(selected))
                         }
                         showPicker = false

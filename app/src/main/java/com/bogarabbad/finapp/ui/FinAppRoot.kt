@@ -1,40 +1,39 @@
 package com.bogarabbad.finapp.ui
 
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ListAlt
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bogarabbad.finapp.R
+import com.bogarabbad.finapp.ui.components.OsnovaNavBar
+import com.bogarabbad.finapp.ui.components.OsnovaNavItem
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionScreen
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
 import com.bogarabbad.finapp.ui.cuentas.CuentasModuleScreen
@@ -42,11 +41,11 @@ import com.bogarabbad.finapp.ui.home.HomeScreen
 import com.bogarabbad.finapp.ui.home.HomeViewModel
 import com.bogarabbad.finapp.ui.movimientos.MovimientosModuleScreen
 import com.bogarabbad.finapp.ui.navigation.AppDestination
-import kotlinx.coroutines.launch
 
-private data class DrawerItem(
+private data class RootDestination(
     val destination: AppDestination,
     val icon: ImageVector,
+    val barLabel: String,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,94 +54,104 @@ fun FinAppRoot(
     viewModelFactory: AppViewModelFactory,
 ) {
     val navController = rememberNavController()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppDestination.Home.route
-
-    val drawerItems = listOf(
-        DrawerItem(AppDestination.Home, Icons.Default.Home),
-        DrawerItem(AppDestination.Cuentas, Icons.Default.AccountBalanceWallet),
-        DrawerItem(AppDestination.Movimientos, Icons.AutoMirrored.Filled.ListAlt),
-        DrawerItem(AppDestination.Configuracion, Icons.Default.Settings),
+    val destinations = listOf(
+        RootDestination(AppDestination.Home, Icons.Outlined.Home, "Inicio"),
+        RootDestination(AppDestination.Cuentas, Icons.Outlined.AccountBalanceWallet, "Cuentas"),
+        RootDestination(AppDestination.Movimientos, Icons.Outlined.ReceiptLong, "Movimientos"),
+        RootDestination(AppDestination.Configuracion, Icons.Outlined.Settings, "Ajustes"),
     )
-
-    val title = drawerItems
+    val title = destinations
         .firstOrNull { it.destination.route == currentRoute }
         ?.destination
         ?.title
         ?: stringResource(R.string.app_name)
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
-                )
-                Text(
-                    text = stringResource(R.string.drawer_modules),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 28.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                drawerItems.forEach { item ->
-                    NavigationDrawerItem(
-                        label = { Text(item.destination.title) },
-                        selected = currentRoute == item.destination.route,
-                        icon = { Icon(item.icon, contentDescription = null) },
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            if (currentRoute != item.destination.route) {
-                                navController.navigate(item.destination.route) {
-                                    popUpTo(AppDestination.Home.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
-            }
+    fun open(route: String) {
+        if (currentRoute == route) return
+        navController.navigate(route) {
+            popUpTo(AppDestination.Home.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    AnimatedContent(
+                        targetState = title,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                        label = "rootTitle",
+                    ) { value ->
+                        Text(text = value, style = MaterialTheme.typography.headlineSmall)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+            )
         },
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                TopAppBar(
-                    title = { Text(title) },
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menú")
-                        }
-                    },
+        bottomBar = {
+            OsnovaNavBar(
+                items = destinations.map {
+                    OsnovaNavItem(
+                        route = it.destination.route,
+                        label = it.barLabel,
+                        icon = it.icon,
+                    )
+                },
+                selectedRoute = currentRoute,
+                onSelect = { open(it.route) },
+            )
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = AppDestination.Home.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            appScreen(AppDestination.Home.route) {
+                val viewModel: HomeViewModel = viewModel(factory = viewModelFactory)
+                HomeScreen(
+                    viewModel = viewModel,
+                    onOpenCuentas = { open(AppDestination.Cuentas.route) },
                 )
-            },
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = AppDestination.Home.route,
-                modifier = Modifier.padding(innerPadding),
-            ) {
-                composable(AppDestination.Home.route) {
-                    val viewModel: HomeViewModel = viewModel(factory = viewModelFactory)
-                    HomeScreen(viewModel = viewModel)
-                }
-                composable(AppDestination.Cuentas.route) {
-                    CuentasModuleScreen(viewModelFactory = viewModelFactory)
-                }
-                composable(AppDestination.Movimientos.route) {
-                    MovimientosModuleScreen(viewModelFactory = viewModelFactory)
-                }
-                composable(AppDestination.Configuracion.route) {
-                    val viewModel: ConfiguracionViewModel = viewModel(factory = viewModelFactory)
-                    ConfiguracionScreen(viewModel = viewModel)
-                }
+            }
+            appScreen(AppDestination.Cuentas.route) {
+                CuentasModuleScreen(viewModelFactory = viewModelFactory)
+            }
+            appScreen(AppDestination.Movimientos.route) {
+                MovimientosModuleScreen(viewModelFactory = viewModelFactory)
+            }
+            appScreen(AppDestination.Configuracion.route) {
+                val viewModel: ConfiguracionViewModel = viewModel(factory = viewModelFactory)
+                ConfiguracionScreen(viewModel = viewModel)
             }
         }
+    }
+}
+
+private fun NavGraphBuilder.appScreen(
+    route: String,
+    content: @Composable () -> Unit,
+) {
+    composable(
+        route = route,
+        enterTransition = {
+            fadeIn(tween(280)) + slideInHorizontally { it / 10 }
+        },
+        exitTransition = { fadeOut(tween(160)) },
+        popEnterTransition = { fadeIn(tween(280)) },
+        popExitTransition = {
+            fadeOut(tween(160)) + slideOutHorizontally { it / 10 }
+        },
+    ) {
+        content()
     }
 }

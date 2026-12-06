@@ -16,6 +16,7 @@ data class CategoriasMovimientosUiState(
     val showEditor: Boolean = false,
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
+    val refreshNonce: Int = 0,
 )
 
 class CategoriasMovimientosViewModel(
@@ -33,11 +34,17 @@ class CategoriasMovimientosViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching { repository.listCategorias() }
                 .onSuccess { items ->
-                    _uiState.update { it.copy(items = items, isLoading = false) }
+                    _uiState.update {
+                        it.copy(items = items, isLoading = false, refreshNonce = it.refreshNonce + 1)
+                    }
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = error.message ?: "Error al cargar")
+                        it.copy(
+                            isLoading = false,
+                            refreshNonce = it.refreshNonce + 1,
+                            errorMessage = error.message ?: "Error al cargar",
+                        )
                     }
                 }
         }

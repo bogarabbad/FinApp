@@ -3,18 +3,17 @@ package com.bogarabbad.finapp.ui.cuentas
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +29,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.db.SeedData
 import com.bogarabbad.finapp.data.local.model.Cuenta
 import com.bogarabbad.finapp.ui.components.CrudListScaffold
+import com.bogarabbad.finapp.ui.components.OsnovaAmount
+import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
+import com.bogarabbad.finapp.ui.components.amountToneForSaldo
+import com.bogarabbad.finapp.ui.components.osnovaPress
+import androidx.compose.ui.platform.LocalHapticFeedback
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -61,8 +65,14 @@ fun CuentasScreen(
         onAddClick = {
             detalleLauncher.launch(CuentaDetalleActivity.intent(context))
         },
-        emptyMessage = "No hay cuentas. Agrega la primera.",
+        emptyTitle = "Sin cuentas",
+        emptyMessage = "Agrega la primera para llevar su saldo.",
+        emptyIcon = Icons.Outlined.AccountBalanceWallet,
         itemKey = { it.id },
+        onRefresh = viewModel::refresh,
+        refreshNonce = state.refreshNonce,
+        canSwipeDelete = { !SeedData.isProtectedCuenta(it.id) },
+        onSwipeDelete = { pendingDelete = it },
     ) { item ->
         CuentaRow(
             item = item,
@@ -103,18 +113,13 @@ private fun CuentaRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Surface(
-        tonalElevation = 1.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+    val haptic = LocalHapticFeedback.current
+    OsnovaPressableCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = if (item.esPrincipal) "${item.nombre} · Principal" else item.nombre,
                     style = MaterialTheme.typography.titleMedium,
@@ -135,20 +140,13 @@ private fun CuentaRow(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = montoLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (item.monto < 0.0) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                if (canDelete) {
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar")
-                    }
+            OsnovaAmount(text = montoLabel, tone = amountToneForSaldo(item.monto))
+            if (canDelete) {
+                IconButton(onClick = {
+                    haptic.osnovaPress()
+                    onDelete()
+                }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Eliminar")
                 }
             }
         }

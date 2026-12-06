@@ -23,6 +23,7 @@ data class MovimientosUiState(
     val categoriaId: Long? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val refreshNonce: Int = 0,
 )
 
 class MovimientosViewModel(
@@ -77,12 +78,14 @@ class MovimientosViewModel(
                         categorias = categorias,
                         items = items,
                         isLoading = false,
+                        refreshNonce = it.refreshNonce + 1,
                     )
                 }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        refreshNonce = it.refreshNonce + 1,
                         errorMessage = error.message ?: "Error al cargar movimientos",
                     )
                 }

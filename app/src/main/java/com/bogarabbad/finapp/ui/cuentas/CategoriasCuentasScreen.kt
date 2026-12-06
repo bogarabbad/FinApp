@@ -1,19 +1,16 @@
 package com.bogarabbad.finapp.ui.cuentas
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +25,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.db.SeedData
 import com.bogarabbad.finapp.data.local.model.CategoriaCuenta
 import com.bogarabbad.finapp.ui.components.CrudListScaffold
+import com.bogarabbad.finapp.ui.components.OsnovaButton
+import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
+import com.bogarabbad.finapp.ui.components.OsnovaFormSheet
+import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
+import com.bogarabbad.finapp.ui.components.osnovaPress
+import androidx.compose.ui.platform.LocalHapticFeedback
 
 @Composable
 fun CategoriasCuentasScreen(
@@ -42,8 +45,13 @@ fun CategoriasCuentasScreen(
         errorMessage = state.errorMessage,
         onClearError = viewModel::clearError,
         onAddClick = viewModel::startCreate,
-        emptyMessage = "No hay categorías. Agrega la primera.",
+        emptyTitle = "Sin categorías",
+        emptyMessage = "Agrega la primera para clasificar cuentas.",
         itemKey = { it.id },
+        onRefresh = viewModel::refresh,
+        refreshNonce = state.refreshNonce,
+        canSwipeDelete = { !SeedData.isProtectedCategoria(it.id) },
+        onSwipeDelete = { pendingDelete = it },
     ) { item ->
         CategoriaRow(
             item = item,
@@ -88,17 +96,9 @@ private fun CategoriaRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Surface(
-        tonalElevation = 1.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val haptic = LocalHapticFeedback.current
+    OsnovaPressableCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.clave, style = MaterialTheme.typography.titleMedium)
                 if (!item.descripcion.isNullOrBlank()) {
@@ -110,8 +110,11 @@ private fun CategoriaRow(
                 }
             }
             if (canDelete) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                IconButton(onClick = {
+                    haptic.osnovaPress()
+                    onDelete()
+                }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Eliminar")
                 }
             }
         }
@@ -127,36 +130,34 @@ private fun CategoriaEditorDialog(
     var clave by remember(initial.id) { mutableStateOf(initial.clave) }
     var descripcion by remember(initial.id) { mutableStateOf(initial.descripcion.orEmpty()) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(if (initial.id == 0L) "Nueva categoría" else "Editar categoría")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = clave,
-                    onValueChange = { clave = it },
-                    label = { Text("Clave") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = descripcion,
-                    onValueChange = { descripcion = it },
-                    label = { Text("Descripción") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(clave, descripcion) },
-                enabled = clave.isNotBlank(),
-            ) { Text("Guardar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        },
-    )
+    OsnovaFormSheet(
+        title = if (initial.id == 0L) "Nueva categoría" else "Editar categoría",
+        onDismiss = onDismiss,
+    ) {
+        OutlinedTextField(
+            value = clave,
+            onValueChange = { clave = it },
+            label = { Text("Clave") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = descripcion,
+            onValueChange = { descripcion = it },
+            label = { Text("Descripción") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OsnovaButton(
+            text = "Guardar",
+            onClick = { onSave(clave, descripcion) },
+            enabled = clave.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OsnovaButton(
+            text = "Cancelar",
+            onClick = onDismiss,
+            style = OsnovaButtonStyle.Text,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }

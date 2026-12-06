@@ -15,6 +15,10 @@ data class Movimiento(
     val monto: Double = 0.0,
     val creadoEn: String? = null,
     val actualizadoEn: String? = null,
+    /** Saldo contable de la cuenta origen justo después de este movimiento. */
+    val saldoOrigenDespues: Double? = null,
+    /** Saldo contable de la cuenta destino justo después de este movimiento. */
+    val saldoDestinoDespues: Double? = null,
 )
 
 data class MovimientoFiltro(
@@ -45,4 +49,18 @@ data class CuentaKardexLinea(
     val entrada: Double,
     val salida: Double,
     val saldo: Double,
+)
+
+/** Totales de ingreso/egreso de una cuenta en un día (`yyyy-MM-dd`). */
+data class CuentaMetricasDia(
+    val fecha: String,
+    val ingresos: Double,
+    val egresos: Double,
+)
+
+/** Acumulado por concepto de movimiento (categoría) en el rango filtrado. */
+data class CuentaMetricasConcepto(
+    val concepto: String,
+    val monto: Double,
+    val movimientos: Int,
 )

@@ -4,4 +4,11 @@
     <string name="home_hint">Registra movimientos rápidos desde Inicio sobre la cuenta principal u otra cuenta.</string>
     <string name="drawer_modules">Módulos</string>
     <string name="cuenta_detalle_title">Detalle de cuenta</string>
+    <string name="bitacora_quick_title">Registrar gasto</string>
+    <string name="bitacora_quick_saved">Guardado en bitácora</string>
+    <string name="bitacora_notification_channel_name">Bitácora rápida</string>
+    <string name="bitacora_notification_channel_desc">Acceso permanente para anotar gastos con un toque</string>
+    <string name="bitacora_notification_title">Registrar gasto</string>
+    <string name="bitacora_notification_text">Toca para anotar un monto en la bitácora</string>
+    <string name="bitacora_notification_action">Registrar</string>
 </resources>
