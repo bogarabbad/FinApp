@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">FinApp</string>
+    <string name="app_tagline">Finanzas personales (modo local)</string>
+    <string name="home_hint">Registra movimientos rápidos desde Inicio sobre la cuenta principal u otra cuenta.</string>
+    <string name="drawer_modules">Módulos</string>
+    <string name="cuenta_detalle_title">Detalle de cuenta</string>
 </resources>

@@ -1,0 +1,44 @@
+package com.bogarabbad.finapp.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.bogarabbad.finapp.data.local.repository.CuentasRepository
+import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import com.bogarabbad.finapp.data.settings.AppSettings
+import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
+import com.bogarabbad.finapp.ui.cuentas.CategoriasCuentasViewModel
+import com.bogarabbad.finapp.ui.cuentas.CuentasViewModel
+import com.bogarabbad.finapp.ui.home.HomeViewModel
+import com.bogarabbad.finapp.ui.movimientos.CategoriasMovimientosViewModel
+import com.bogarabbad.finapp.ui.movimientos.MovimientosViewModel
+
+class AppViewModelFactory(
+    private val cuentasRepository: CuentasRepository,
+    private val movimientosRepository: MovimientosRepository,
+    private val appSettings: AppSettings,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        return when {
+            modelClass.isAssignableFrom(HomeViewModel::class.java) -> {
+                HomeViewModel(cuentasRepository, movimientosRepository) as T
+            }
+            modelClass.isAssignableFrom(CuentasViewModel::class.java) -> {
+                CuentasViewModel(cuentasRepository) as T
+            }
+            modelClass.isAssignableFrom(CategoriasCuentasViewModel::class.java) -> {
+                CategoriasCuentasViewModel(cuentasRepository) as T
+            }
+            modelClass.isAssignableFrom(MovimientosViewModel::class.java) -> {
+                MovimientosViewModel(movimientosRepository) as T
+            }
+            modelClass.isAssignableFrom(CategoriasMovimientosViewModel::class.java) -> {
+                CategoriasMovimientosViewModel(movimientosRepository) as T
+            }
+            modelClass.isAssignableFrom(ConfiguracionViewModel::class.java) -> {
+                ConfiguracionViewModel(appSettings) as T
+            }
+            else -> error("ViewModel desconocido: ${modelClass.name}")
+        }
+    }
+}

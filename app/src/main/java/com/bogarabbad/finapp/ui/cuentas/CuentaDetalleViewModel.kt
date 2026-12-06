@@ -1,0 +1,465 @@
+package com.bogarabbad.finapp.ui.cuentas
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.bogarabbad.finapp.data.local.db.SeedData
+import com.bogarabbad.finapp.data.local.model.CategoriaCuenta
+import com.bogarabbad.finapp.data.local.model.Cuenta
+import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
+import com.bogarabbad.finapp.data.local.model.CuentaSaldo
+import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
+import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
+import com.bogarabbad.finapp.data.local.repository.CuentasRepository
+import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class CuentaDetalleUiState(
+    val cuentaId: Long = 0L,
+    val clave: String = "",
+    val nombre: String = "",
+    val descripcion: String = "",
+    val categoriaId: Long? = null,
+    val esPrincipal: Boolean = false,
+    val permiteNegativos: Boolean = true,
+    val monto: Double = 0.0,
+    val categorias: List<CategoriaCuenta> = emptyList(),
+    val saldosEstatus: List<CuentaSaldoEstatus> = emptyList(),
+    val saldos: List<CuentaSaldo> = emptyList(),
+    val kardex: List<CuentaKardexLinea> = emptyList(),
+    val editingSaldo: CuentaSaldo? = null,
+    val showSaldoEditor: Boolean = false,
+    val ajusteSaldo: String = "",
+    val ajusteDescripcion: String = "",
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val isAdjusting: Boolean = false,
+    val isSaldoBusy: Boolean = false,
+    val saved: Boolean = false,
+    val dataChanged: Boolean = false,
+    val errorMessage: String? = null,
+    val successMessage: String? = null,
+) {
+    val isNew: Boolean get() = cuentaId == 0L
+
+    val canSave: Boolean
+        get() = clave.isNotBlank() &&
+            nombre.isNotBlank() &&
+            !isSaving &&
+            !isLoading &&
+            !isAdjusting &&
+            !isSaldoBusy
+
+    val canAjustarSaldo: Boolean
+        get() = !isNew &&
+            !isLoading &&
+            !isSaving &&
+            !isAdjusting &&
+            !isSaldoBusy &&
+            (ajusteSaldo.replace(',', '.').toDoubleOrNull() != null)
+}
+
+class CuentaDetalleViewModel(
+    private val cuentasRepository: CuentasRepository,
+    private val movimientosRepository: MovimientosRepository,
+    private val cuentaId: Long,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(CuentaDetalleUiState(cuentaId = cuentaId))
+    val uiState: StateFlow<CuentaDetalleUiState> = _uiState.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching {
+                val categorias = cuentasRepository.listCategorias()
+                val estatus = cuentasRepository.listSaldosEstatus()
+                if (cuentaId > 0L) {
+                    val cuenta = cuentasRepository.getCuenta(cuentaId)
+                        ?: error("No se encontró la cuenta")
+                    val kardex = movimientosRepository.listKardex(cuentaId)
+                    val saldos = cuentasRepository.listSaldosByCuenta(cuentaId)
+                    CuentaLoad(
+                        categorias = categorias,
+                        estatus = estatus,
+                        cuenta = cuenta,
+                        kardex = kardex,
+                        saldos = saldos,
+                    )
+                } else {
+                    CuentaLoad(
+                        categorias = categorias,
+                        estatus = estatus,
+                        cuenta = Cuenta(
+                            clave = "",
+                            nombre = "",
+                            descripcion = "",
+                            permiteNegativos = true,
+                        ),
+                        kardex = emptyList(),
+                        saldos = emptyList(),
+                    )
+                }
+            }.onSuccess { data ->
+                _uiState.update {
+                    it.copy(
+                        cuentaId = data.cuenta.id,
+                        clave = data.cuenta.clave,
+                        nombre = data.cuenta.nombre,
+                        descripcion = data.cuenta.descripcion.orEmpty(),
+                        categoriaId = data.cuenta.categoriaId,
+                        esPrincipal = data.cuenta.esPrincipal,
+                        permiteNegativos = if (data.cuenta.id > 0L) {
+                            data.cuenta.permiteNegativos
+                        } else {
+                            true
+                        },
+                        monto = data.cuenta.monto,
+                        categorias = data.categorias,
+                        saldosEstatus = data.estatus,
+                        saldos = data.saldos,
+                        kardex = data.kardex,
+                        ajusteSaldo = if (data.cuenta.id > 0L) {
+                            formatMontoInput(data.cuenta.monto)
+                        } else {
+                            it.ajusteSaldo
+                        },
+                        isLoading = false,
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = error.message ?: "No se pudo cargar la cuenta",
+                    )
+                }
+            }
+        }
+    }
+
+    fun setClave(value: String) {
+        _uiState.update { it.copy(clave = value) }
+    }
+
+    fun setNombre(value: String) {
+        _uiState.update { it.copy(nombre = value) }
+    }
+
+    fun setDescripcion(value: String) {
+        _uiState.update { it.copy(descripcion = value) }
+    }
+
+    fun setCategoriaId(value: Long?) {
+        _uiState.update { it.copy(categoriaId = value) }
+    }
+
+    fun setEsPrincipal(value: Boolean) {
+        _uiState.update { it.copy(esPrincipal = value) }
+    }
+
+    fun setPermiteNegativos(value: Boolean) {
+        _uiState.update { it.copy(permiteNegativos = value) }
+    }
+
+    fun setAjusteSaldo(value: String) {
+        val filtered = value.filter { it.isDigit() || it == '.' || it == ',' || it == '-' }
+        _uiState.update { it.copy(ajusteSaldo = filtered) }
+    }
+
+    fun setAjusteDescripcion(value: String) {
+        _uiState.update { it.copy(ajusteDescripcion = value) }
+    }
+
+    fun startCreateSaldo() {
+        val defaultEstatus = _uiState.value.saldosEstatus
+            .firstOrNull { it.id == SeedData.SALDO_ESTATUS_APARTADO_ID }
+            ?: _uiState.value.saldosEstatus.firstOrNull()
+        _uiState.update {
+            it.copy(
+                showSaldoEditor = true,
+                editingSaldo = CuentaSaldo(
+                    cuentaId = it.cuentaId,
+                    estatusId = defaultEstatus?.id ?: 0L,
+                    monto = 0.0,
+                    descripcion = "",
+                ),
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun startEditSaldo(item: CuentaSaldo) {
+        if (item.afectado) {
+            _uiState.update {
+                it.copy(errorMessage = "No se puede editar un saldo ya afectado")
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(showSaldoEditor = true, editingSaldo = item, errorMessage = null)
+        }
+    }
+
+    fun dismissSaldoEditor() {
+        _uiState.update { it.copy(showSaldoEditor = false, editingSaldo = null) }
+    }
+
+    fun saveSaldo(estatusId: Long, montoTexto: String, descripcion: String) {
+        val current = _uiState.value.editingSaldo ?: return
+        val monto = montoTexto.replace(',', '.').toDoubleOrNull()
+        if (monto == null || monto <= 0.0) {
+            _uiState.update { it.copy(errorMessage = "Indica un monto mayor a cero") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaldoBusy = true, errorMessage = null) }
+            runCatching {
+                cuentasRepository.saveSaldo(
+                    current.copy(
+                        cuentaId = _uiState.value.cuentaId,
+                        estatusId = estatusId,
+                        monto = monto,
+                        descripcion = descripcion,
+                    ),
+                )
+                cuentasRepository.listSaldosByCuenta(_uiState.value.cuentaId)
+            }.onSuccess { saldos ->
+                _uiState.update {
+                    it.copy(
+                        saldos = saldos,
+                        showSaldoEditor = false,
+                        editingSaldo = null,
+                        isSaldoBusy = false,
+                        dataChanged = true,
+                        successMessage = "Saldo en proceso guardado",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaldoBusy = false,
+                        errorMessage = error.message ?: "No se pudo guardar el saldo",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteSaldo(item: CuentaSaldo) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaldoBusy = true, errorMessage = null) }
+            runCatching {
+                cuentasRepository.deleteSaldo(item.id)
+                cuentasRepository.listSaldosByCuenta(_uiState.value.cuentaId)
+            }.onSuccess { saldos ->
+                _uiState.update {
+                    it.copy(
+                        saldos = saldos,
+                        isSaldoBusy = false,
+                        dataChanged = true,
+                        successMessage = "Saldo eliminado",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaldoBusy = false,
+                        errorMessage = error.message ?: "No se pudo eliminar el saldo",
+                    )
+                }
+            }
+        }
+    }
+
+    fun afectarSaldo(item: CuentaSaldo) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaldoBusy = true, errorMessage = null) }
+            runCatching {
+                cuentasRepository.afectarSaldo(item.id)
+                val cuenta = cuentasRepository.getCuenta(_uiState.value.cuentaId)
+                    ?: error("No se encontró la cuenta")
+                val kardex = movimientosRepository.listKardex(cuenta.id)
+                val saldos = cuentasRepository.listSaldosByCuenta(cuenta.id)
+                Triple(cuenta, kardex, saldos)
+            }.onSuccess { (cuenta, kardex, saldos) ->
+                _uiState.update {
+                    it.copy(
+                        monto = cuenta.monto,
+                        ajusteSaldo = formatMontoInput(cuenta.monto),
+                        kardex = kardex,
+                        saldos = saldos,
+                        isSaldoBusy = false,
+                        dataChanged = true,
+                        successMessage = "Saldo afectado al kardex",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaldoBusy = false,
+                        errorMessage = error.message ?: "No se pudo afectar el saldo",
+                    )
+                }
+            }
+        }
+    }
+
+    fun ajustarSaldo() {
+        val state = _uiState.value
+        if (!state.canAjustarSaldo) return
+
+        val objetivo = state.ajusteSaldo.replace(',', '.').toDoubleOrNull() ?: return
+        val diferencia = objetivo - state.monto
+
+        if (abs(diferencia) < 0.000_000_1) {
+            _uiState.update {
+                it.copy(errorMessage = "El saldo ya coincide con el valor indicado")
+            }
+            return
+        }
+
+        val montoAjuste = abs(diferencia)
+        val esEntrada = diferencia > 0
+        val descripcion = state.ajusteDescripcion.trim().ifBlank { "Ajuste de saldo" }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isAdjusting = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                val nuevo = if (esEntrada) {
+                    NuevoMovimiento(
+                        cuentaOrigenId = null,
+                        cuentaDestinoId = state.cuentaId,
+                        categoriaId = SeedData.MOVIMIENTO_CATEGORIA_ENTRADA_ID,
+                        descripcion = descripcion,
+                        monto = montoAjuste,
+                    )
+                } else {
+                    NuevoMovimiento(
+                        cuentaOrigenId = state.cuentaId,
+                        cuentaDestinoId = null,
+                        categoriaId = SeedData.MOVIMIENTO_CATEGORIA_SALIDA_ID,
+                        descripcion = descripcion,
+                        monto = montoAjuste,
+                    )
+                }
+                movimientosRepository.crearMovimiento(nuevo)
+                val cuenta = cuentasRepository.getCuenta(state.cuentaId)
+                    ?: error("No se encontró la cuenta")
+                val kardex = movimientosRepository.listKardex(state.cuentaId)
+                cuenta to kardex
+            }.onSuccess { (cuenta, kardex) ->
+                val tipo = if (esEntrada) "entrada" else "salida"
+                _uiState.update {
+                    it.copy(
+                        monto = cuenta.monto,
+                        permiteNegativos = cuenta.permiteNegativos,
+                        kardex = kardex,
+                        ajusteSaldo = formatMontoInput(cuenta.monto),
+                        ajusteDescripcion = "",
+                        isAdjusting = false,
+                        dataChanged = true,
+                        successMessage = "Ajuste registrado como $tipo por ${formatMontoInput(montoAjuste)}",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isAdjusting = false,
+                        errorMessage = error.message ?: "No se pudo ajustar el saldo",
+                    )
+                }
+            }
+        }
+    }
+
+    fun save() {
+        val state = _uiState.value
+        if (!state.canSave) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            runCatching {
+                cuentasRepository.saveCuenta(
+                    Cuenta(
+                        id = state.cuentaId,
+                        clave = state.clave,
+                        nombre = state.nombre,
+                        descripcion = state.descripcion,
+                        categoriaId = state.categoriaId,
+                        esPrincipal = state.esPrincipal,
+                        permiteNegativos = state.permiteNegativos,
+                        monto = state.monto,
+                    ),
+                )
+            }.onSuccess {
+                _uiState.update {
+                    it.copy(isSaving = false, saved = true, dataChanged = true)
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "No se pudo guardar",
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun clearSuccess() {
+        _uiState.update { it.copy(successMessage = null) }
+    }
+
+    private fun formatMontoInput(value: Double): String {
+        return if (value == value.toLong().toDouble()) {
+            value.toLong().toString()
+        } else {
+            value.toString()
+        }
+    }
+
+    private data class CuentaLoad(
+        val categorias: List<CategoriaCuenta>,
+        val estatus: List<CuentaSaldoEstatus>,
+        val cuenta: Cuenta,
+        val kardex: List<CuentaKardexLinea>,
+        val saldos: List<CuentaSaldo>,
+    )
+
+    companion object {
+        fun factory(
+            cuentasRepository: CuentasRepository,
+            movimientosRepository: MovimientosRepository,
+            cuentaId: Long,
+        ): ViewModelProvider.Factory {
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    require(modelClass.isAssignableFrom(CuentaDetalleViewModel::class.java)) {
+                        "ViewModel desconocido: ${modelClass.name}"
+                    }
+                    return CuentaDetalleViewModel(
+                        cuentasRepository = cuentasRepository,
+                        movimientosRepository = movimientosRepository,
+                        cuentaId = cuentaId,
+                    ) as T
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,112 @@
+package com.bogarabbad.finapp.ui.movimientos
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
+import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class CategoriasMovimientosUiState(
+    val items: List<MovimientoCategoria> = emptyList(),
+    val editing: MovimientoCategoria? = null,
+    val showEditor: Boolean = false,
+    val errorMessage: String? = null,
+    val isLoading: Boolean = false,
+)
+
+class CategoriasMovimientosViewModel(
+    private val repository: MovimientosRepository,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(CategoriasMovimientosUiState())
+    val uiState: StateFlow<CategoriasMovimientosUiState> = _uiState.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.listCategorias() }
+                .onSuccess { items ->
+                    _uiState.update { it.copy(items = items, isLoading = false) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isLoading = false, errorMessage = error.message ?: "Error al cargar")
+                    }
+                }
+        }
+    }
+
+    fun startCreate() {
+        _uiState.update {
+            it.copy(
+                showEditor = true,
+                editing = MovimientoCategoria(
+                    clave = "",
+                    nombre = "",
+                    descripcion = "",
+                    direccion = -1,
+                ),
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun startEdit(item: MovimientoCategoria) {
+        _uiState.update { it.copy(showEditor = true, editing = item, errorMessage = null) }
+    }
+
+    fun dismissEditor() {
+        _uiState.update { it.copy(showEditor = false, editing = null) }
+    }
+
+    fun save(
+        clave: String,
+        nombre: String,
+        descripcion: String,
+        direccion: Int,
+    ) {
+        val current = _uiState.value.editing ?: return
+        viewModelScope.launch {
+            runCatching {
+                repository.saveCategoria(
+                    current.copy(
+                        clave = clave,
+                        nombre = nombre,
+                        descripcion = descripcion,
+                        direccion = direccion,
+                    ),
+                )
+            }.onSuccess {
+                dismissEditor()
+                refresh()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(errorMessage = error.message ?: "No se pudo guardar")
+                }
+            }
+        }
+    }
+
+    fun delete(item: MovimientoCategoria) {
+        viewModelScope.launch {
+            runCatching { repository.deleteCategoria(item.id) }
+                .onSuccess { refresh() }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(errorMessage = error.message ?: "No se pudo eliminar")
+                    }
+                }
+        }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+}

@@ -4,44 +4,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bogarabbad.finapp.data.local.repository.CuentasRepository
+import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import com.bogarabbad.finapp.data.settings.UiMode
+import com.bogarabbad.finapp.ui.AppViewModelFactory
+import com.bogarabbad.finapp.ui.FinAppRoot
 import com.bogarabbad.finapp.ui.theme.FinAppTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val app = application as FinApp
+        val viewModelFactory = AppViewModelFactory(
+            cuentasRepository = CuentasRepository(app.database),
+            movimientosRepository = MovimientosRepository(app.database),
+            appSettings = app.appSettings,
+        )
+
         setContent {
-            FinAppTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            val uiMode by app.appSettings.uiMode.collectAsStateWithLifecycle()
+            FinAppTheme(darkTheme = uiMode == UiMode.DARK) {
+                FinAppRoot(viewModelFactory = viewModelFactory)
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    FinAppTheme {
-        Greeting("Android")
     }
 }

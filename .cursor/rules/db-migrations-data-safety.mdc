@@ -1,0 +1,30 @@
+---
+description: Preservar datos productivos en migraciones SQLite de FinApp
+globs: "**/assets/db/**,**/data/local/db/**"
+alwaysApply: true
+---
+
+# Seguridad de datos en migraciones (FinApp)
+
+Desde `SchemaVersion.PRODUCTION_BASELINE` (v11) hay datos productivos en dispositivos.
+**Nunca** se deben perder en un upgrade.
+
+## Obligatorio
+
+1. Migraciones **solo aditivas**: `ALTER TABLE … ADD COLUMN` (con `DEFAULT` seguro),
+   `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`.
+2. **Prohibido** en `assets/db/migrations/`: `DROP TABLE`, `DELETE FROM`,
+   `REPLACE INTO`, `INSERT OR REPLACE`, wipe/recreate de la BD.
+3. Actualizar `init.sql` al esquema completo más reciente **y** añadir
+   `00N_descripcion.sql`; luego subir `SchemaVersion.CURRENT` a N.
+4. `seed.sql` debe seguir idempotente (`INSERT … WHERE NOT EXISTS`); no
+   sobrescribir datos que el usuario ya cambió (salvo claves seed reservadas).
+5. No implementar downgrade borrando la BD; `onDowngrade` debe fallar sin wipe.
+6. El upgrade debe correr en transacción; `MigrationSafety` valida migraciones
+   posteriores a `PRODUCTION_BASELINE`.
+
+## Al diseñar un cambio de esquema
+
+- Pregunta: ¿una instalación en v11 conserva todas las cuentas, movimientos y
+  categorías del usuario tras el upgrade?
+- Si la respuesta no es un sí claro, rediseña la migración.
