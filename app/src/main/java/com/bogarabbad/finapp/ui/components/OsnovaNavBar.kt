@@ -60,16 +60,16 @@ fun OsnovaNavBar(
         modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     } else {
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     }
 
     Surface(
-        modifier = barModifier.height(68.dp),
-        shape = RoundedCornerShape(24.dp),
+        modifier = barModifier.height(58.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 3.dp,

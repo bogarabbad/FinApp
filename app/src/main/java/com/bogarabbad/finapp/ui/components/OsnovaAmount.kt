@@ -34,7 +34,7 @@ fun OsnovaAmount(
     }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(8.dp),
         color = Grafito,
         contentColor = color,
     ) {
@@ -42,7 +42,7 @@ fun OsnovaAmount(
             text = text,
             style = style,
             color = color,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
         )
     }
 }

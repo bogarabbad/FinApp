@@ -36,6 +36,20 @@ data class NuevoMovimiento(
 )
 
 /**
+ * Actualización de un movimiento del kardex.
+ * [creadoEn] es la fecha/hora de registro (`yyyy-MM-dd HH:mm:ss`).
+ */
+data class ActualizarMovimiento(
+    val id: Long,
+    val cuentaOrigenId: Long? = null,
+    val cuentaDestinoId: Long? = null,
+    val categoriaId: Long,
+    val descripcion: String? = null,
+    val monto: Double,
+    val creadoEn: String,
+)
+
+/**
  * Línea del kardex de una cuenta.
  * Entrada: movimiento con la cuenta como destino.
  * Salida: movimiento con la cuenta como origen.

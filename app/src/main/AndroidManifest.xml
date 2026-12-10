@@ -41,6 +41,14 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.FinApp.BitacoraQuick"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+        <activity
+            android:name=".ui.diario.DiarioQuickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/diario_quick_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.FinApp.BitacoraQuick"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <receiver
             android:name=".notifications.BootCompletedReceiver"

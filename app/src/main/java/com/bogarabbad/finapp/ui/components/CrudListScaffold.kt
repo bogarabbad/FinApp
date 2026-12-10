@@ -95,7 +95,7 @@ fun <T> CrudListScaffold(
                             top = 8.dp,
                             bottom = 96.dp,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         itemsIndexed(

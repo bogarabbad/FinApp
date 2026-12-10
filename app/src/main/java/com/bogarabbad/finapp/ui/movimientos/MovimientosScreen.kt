@@ -2,9 +2,11 @@ package com.bogarabbad.finapp.ui.movimientos
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -44,8 +47,8 @@ import com.bogarabbad.finapp.ui.components.OsnovaFormSheet
 import com.bogarabbad.finapp.ui.components.OsnovaMessageEffect
 import com.bogarabbad.finapp.ui.components.OsnovaShimmerList
 import com.bogarabbad.finapp.ui.components.amountTone
+import com.bogarabbad.finapp.ui.components.osnovaPress
 import com.bogarabbad.finapp.ui.components.osnovaThreshold
-import com.bogarabbad.finapp.ui.theme.OsnovaType
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -72,6 +75,7 @@ fun MovimientosScreen(
         refreshing = false
     }
     OsnovaMessageEffect(errorMessage = state.errorMessage)
+    OsnovaMessageEffect(successMessage = state.successMessage)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -110,8 +114,11 @@ fun MovimientosScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 16.dp,
+                            vertical = 8.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         itemsIndexed(state.items, key = { _, item -> item.id }) { index, item ->
                             val progress = remember(item.id) {
@@ -128,6 +135,10 @@ fun MovimientosScreen(
                                 item = item,
                                 montoLabel = formatSignedMonto(item, currency),
                                 currency = currency,
+                                onClick = {
+                                    haptic.osnovaPress()
+                                    viewModel.startEdit(item)
+                                },
                                 modifier = Modifier.graphicsLayer {
                                     alpha = progress.value
                                     translationY = (1f - progress.value) * 18.dp.toPx()
@@ -138,6 +149,17 @@ fun MovimientosScreen(
                 }
             }
         }
+    }
+
+    state.editing?.let { editing ->
+        MovimientoEditorSheet(
+            movimiento = editing,
+            cuentas = state.cuentas,
+            categorias = state.categorias,
+            saving = state.isSaving,
+            onDismiss = viewModel::dismissEdit,
+            onSave = viewModel::saveEdit,
+        )
     }
 
     if (showFilters) {
@@ -161,6 +183,17 @@ fun MovimientosScreen(
             text = { Text(state.errorMessage!!) },
             confirmButton = {
                 TextButton(onClick = viewModel::clearError) { Text("OK") }
+            },
+        )
+    }
+
+    if (state.successMessage != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::clearSuccess,
+            title = { Text("Listo") },
+            text = { Text(state.successMessage!!) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearSuccess) { Text("OK") }
             },
         )
     }
@@ -233,6 +266,7 @@ private fun MovimientoRow(
     item: Movimiento,
     montoLabel: String,
     currency: NumberFormat,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cuentasLabel = buildString {
@@ -242,41 +276,55 @@ private fun MovimientoRow(
     }
     val saldosLabel = buildSaldosLabel(item, currency)
 
-    OsnovaCard(modifier = modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    OsnovaCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = item.categoriaNombre ?: item.categoriaClave.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
                 )
                 if (cuentasLabel.isNotBlank()) {
                     Text(
                         text = cuentasLabel,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
                 if (!item.descripcion.isNullOrBlank()) {
                     Text(
                         text = item.descripcion,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
                 if (saldosLabel.isNotBlank()) {
                     Text(
                         text = saldosLabel,
-                        style = OsnovaType.figure,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
                 Text(
                     text = item.creadoEn.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
             OsnovaAmount(

@@ -118,27 +118,26 @@ private fun CuentaRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = if (item.esPrincipal) "${item.nombre} · Principal" else item.nombre,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
                 )
                 Text(
                     buildString {
                         append(item.clave)
                         item.categoriaClave?.let { append(" · "); append(it) }
+                        if (!item.descripcion.isNullOrBlank()) {
+                            append(" · ")
+                            append(item.descripcion)
+                        }
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
-                if (!item.descripcion.isNullOrBlank()) {
-                    Text(
-                        item.descripcion,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
             OsnovaAmount(text = montoLabel, tone = amountToneForSaldo(item.monto))
             if (canDelete) {

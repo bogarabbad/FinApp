@@ -48,6 +48,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.bogarabbad.finapp.FinApp
 import com.bogarabbad.finapp.data.local.model.BitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.Cuenta
+import com.bogarabbad.finapp.data.local.model.DiarioEntrada
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.OsnovaAmount
 import com.bogarabbad.finapp.ui.components.OsnovaButton
@@ -134,8 +135,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     AnimatedVisibility(
                         visible = entered,
@@ -172,14 +173,14 @@ fun HomeScreen(
                         enter = fadeIn(tween(320, delayMillis = 60)) + slideInVertically { it / 6 },
                     ) {
                         OsnovaCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "Registro rápido",
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
-                                    text = "Captura un movimiento sobre la cuenta seleccionada.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = "Captura sobre la cuenta seleccionada.",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 CuentaSelector(
@@ -219,6 +220,57 @@ fun HomeScreen(
                                     loading = state.isSaving,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = entered,
+                        enter = fadeIn(tween(320, delayMillis = 90)) + slideInVertically { it / 6 },
+                    ) {
+                        OsnovaCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Diario",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = "Cómo te sientes. Solo texto y la hora del registro.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedTextField(
+                                    value = state.diarioTexto,
+                                    onValueChange = viewModel::setDiarioTexto,
+                                    label = { Text("Hoy me siento…") },
+                                    minLines = 3,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OsnovaButton(
+                                    text = "Registrar",
+                                    onClick = viewModel::registrarDiario,
+                                    enabled = state.canSubmitDiario,
+                                    loading = state.isSavingDiario,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                    if (state.diarioEntradas.isNotEmpty()) {
+                        Text(
+                            text = "Diario reciente",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Desliza para eliminar.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        state.diarioEntradas.forEach { entrada ->
+                            OsnovaSwipeRow(
+                                enabled = !state.isSavingDiario,
+                                onSwipe = { viewModel.deleteDiario(entrada) },
+                            ) {
+                                DiarioEntradaRow(entrada = entrada)
                             }
                         }
                     }
@@ -284,27 +336,32 @@ private fun BalanceHero(
 ) {
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         color = Grafito,
         contentColor = Niebla,
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
         ) {
-            Text(
-                text = nombre,
-                style = MaterialTheme.typography.labelLarge,
-                color = AzulOsnova,
-            )
-            Text(
-                text = "Saldo",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Niebla,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = nombre,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AzulOsnova,
+                )
+                Text(
+                    text = "Saldo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Niebla,
+                )
+            }
             Text(
                 text = saldoLabel ?: "—",
-                style = OsnovaType.figureLarge,
+                style = OsnovaType.figure,
                 color = when {
                     saldo == null -> Niebla
                     saldo < 0.0 -> Coral
@@ -313,6 +370,23 @@ private fun BalanceHero(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun DiarioEntradaRow(
+    entrada: DiarioEntrada,
+) {
+    OsnovaCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = entrada.creadoEn.orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = entrada.texto,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -334,16 +408,18 @@ private fun BitacoraPendienteRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = item.descripcion?.takeIf { it.isNotBlank() } ?: "Sin descripción",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
                 )
                 Text(
                     text = if (selected) "En el formulario" else item.creadoEn.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = if (selected) AzulOsnova else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
             OsnovaAmount(text = montoLabel, tone = amountToneForSaldo(item.monto))

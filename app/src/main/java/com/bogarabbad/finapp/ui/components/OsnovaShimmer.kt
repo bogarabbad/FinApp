@@ -32,7 +32,7 @@ fun OsnovaShimmerList(
         modifier = modifier
             .fillMaxWidth()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         repeat(cards) { index ->
             OsnovaShimmerCard(emphasize = index == 0)
@@ -49,30 +49,30 @@ fun OsnovaShimmerCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(if (emphasize) 0.46f else 0.62f)
-                .height(if (emphasize) 28.dp else 18.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .height(if (emphasize) 18.dp else 14.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(brush),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(14.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .height(10.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(brush),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.4f)
-                .height(14.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .height(10.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(brush),
         )
     }

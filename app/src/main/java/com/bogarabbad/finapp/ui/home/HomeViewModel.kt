@@ -5,11 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.bogarabbad.finapp.data.local.db.SeedData
 import com.bogarabbad.finapp.data.local.model.BitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.Cuenta
+import com.bogarabbad.finapp.data.local.model.DiarioEntrada
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
+import com.bogarabbad.finapp.data.local.model.NuevaDiarioEntrada
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
+import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
 import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +25,8 @@ data class HomeUiState(
     val cuentas: List<Cuenta> = emptyList(),
     val categorias: List<MovimientoCategoria> = emptyList(),
     val pendientes: List<BitacoraEntrada> = emptyList(),
+    val diarioEntradas: List<DiarioEntrada> = emptyList(),
+    val diarioTexto: String = "",
     val cuentaId: Long? = null,
     val categoriaId: Long? = null,
     val descripcion: String = "",
@@ -28,6 +35,7 @@ data class HomeUiState(
     val bitacoraIdEnCurso: Long? = null,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isSavingDiario: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val refreshNonce: Int = 0,
@@ -50,11 +58,15 @@ data class HomeUiState(
             categoriaId != null &&
             (monto.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0 &&
             !isSaving
+
+    val canSubmitDiario: Boolean
+        get() = diarioTexto.isNotBlank() && !isSavingDiario
 }
 
 class HomeViewModel(
     private val cuentasRepository: CuentasRepository,
     private val movimientosRepository: MovimientosRepository,
+    private val diarioRepository: DiarioRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -73,12 +85,23 @@ class HomeViewModel(
                 )
             }
             runCatching {
-                Triple(
-                    cuentasRepository.listCuentas(),
-                    movimientosRepository.listCategorias(),
-                    movimientosRepository.listBitacoraPendientes(),
-                )
-            }.onSuccess { (cuentas, categorias, pendientes) ->
+                coroutineScope {
+                    val cuentasDeferred = async { cuentasRepository.listCuentas() }
+                    val categoriasDeferred = async { movimientosRepository.listCategorias() }
+                    val pendientesDeferred = async { movimientosRepository.listBitacoraPendientes() }
+                    val diarioDeferred = async { diarioRepository.listRecientes() }
+                    HomeLoaded(
+                        cuentas = cuentasDeferred.await(),
+                        categorias = categoriasDeferred.await(),
+                        pendientes = pendientesDeferred.await(),
+                        diarioEntradas = diarioDeferred.await(),
+                    )
+                }
+            }.onSuccess { loaded ->
+                val cuentas = loaded.cuentas
+                val categorias = loaded.categorias
+                val pendientes = loaded.pendientes
+                val diarioEntradas = loaded.diarioEntradas
                 val current = _uiState.value
                 val cuentaId = when {
                     current.cuentaId != null && cuentas.any { it.id == current.cuentaId } ->
@@ -102,6 +125,7 @@ class HomeViewModel(
                         cuentas = cuentas,
                         categorias = categorias,
                         pendientes = pendientes,
+                        diarioEntradas = diarioEntradas,
                         cuentaId = cuentaId,
                         categoriaId = categoriaId,
                         bitacoraIdEnCurso = bitacoraIdEnCurso,
@@ -274,6 +298,61 @@ class HomeViewModel(
         }
     }
 
+    fun setDiarioTexto(value: String) {
+        _uiState.update { it.copy(diarioTexto = value) }
+    }
+
+    fun registrarDiario() {
+        val texto = _uiState.value.diarioTexto
+        if (texto.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSavingDiario = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                diarioRepository.registrar(NuevaDiarioEntrada(texto = texto))
+                diarioRepository.listRecientes()
+            }.onSuccess { entradas ->
+                _uiState.update {
+                    it.copy(
+                        diarioEntradas = entradas,
+                        diarioTexto = "",
+                        isSavingDiario = false,
+                        successMessage = "Registrado en el diario",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSavingDiario = false,
+                        errorMessage = error.message ?: "No se pudo registrar en el diario",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteDiario(entrada: DiarioEntrada) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null) }
+            runCatching {
+                diarioRepository.delete(entrada.id)
+                diarioRepository.listRecientes()
+            }.onSuccess { entradas ->
+                _uiState.update {
+                    it.copy(
+                        diarioEntradas = entradas,
+                        successMessage = "Entrada del diario eliminada",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(errorMessage = error.message ?: "No se pudo eliminar la entrada")
+                }
+            }
+        }
+    }
+
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
@@ -307,3 +386,10 @@ class HomeViewModel(
         }
     }
 }
+
+private data class HomeLoaded(
+    val cuentas: List<Cuenta>,
+    val categorias: List<MovimientoCategoria>,
+    val pendientes: List<BitacoraEntrada>,
+    val diarioEntradas: List<DiarioEntrada>,
+)

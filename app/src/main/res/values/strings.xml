@@ -7,8 +7,11 @@
     <string name="bitacora_quick_title">Registrar gasto</string>
     <string name="bitacora_quick_saved">Guardado en bitácora</string>
     <string name="bitacora_notification_channel_name">Bitácora rápida</string>
-    <string name="bitacora_notification_channel_desc">Acceso permanente para anotar gastos con un toque</string>
-    <string name="bitacora_notification_title">Registrar gasto</string>
-    <string name="bitacora_notification_text">Toca para anotar un monto en la bitácora</string>
-    <string name="bitacora_notification_action">Registrar</string>
+    <string name="bitacora_notification_channel_desc">Acceso permanente para anotar gastos o el diario con un toque</string>
+    <string name="bitacora_notification_title">Registro rápido</string>
+    <string name="bitacora_notification_text">Gasto en bitácora o cómo te sientes en el diario</string>
+    <string name="bitacora_notification_action">Gasto</string>
+    <string name="diario_notification_action">Diario</string>
+    <string name="diario_quick_title">Diario</string>
+    <string name="diario_quick_saved">Guardado en el diario</string>
 </resources>

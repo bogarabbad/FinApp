@@ -8,6 +8,7 @@ import com.bogarabbad.finapp.data.local.dao.MovimientoCategoriaDao
 import com.bogarabbad.finapp.data.local.dao.MovimientoDao
 import com.bogarabbad.finapp.data.local.db.FinAppDatabase
 import com.bogarabbad.finapp.data.local.db.SeedData
+import com.bogarabbad.finapp.data.local.model.ActualizarMovimiento
 import com.bogarabbad.finapp.data.local.model.BitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.Cuenta
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
@@ -16,6 +17,9 @@ import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.MovimientoFiltro
 import com.bogarabbad.finapp.data.local.model.NuevaBitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
+import java.text.ParseException
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -88,6 +92,10 @@ class MovimientosRepository(
             )
         }
 
+    suspend fun getMovimiento(id: Long): Movimiento? = withContext(Dispatchers.IO) {
+        movimientoDao.getById(id)
+    }
+
     /**
      * Crea un movimiento del kardex.
      * Debe tener al menos cuenta origen o destino; el monto debe ser > 0.
@@ -97,6 +105,61 @@ class MovimientosRepository(
      */
     suspend fun crearMovimiento(nuevo: NuevoMovimiento): Long = withContext(Dispatchers.IO) {
         insertMovimientoValidado(nuevo)
+    }
+
+    /**
+     * Actualiza un movimiento (monto, cuentas, categoría, descripción, [CREADO_EN]).
+     * Los triggers `trg_movimiento_au_*` recalculan [CUENTAS.MONTO] de las cuentas
+     * afectadas (viejas y nuevas).
+     */
+    suspend fun actualizarMovimiento(cambio: ActualizarMovimiento) = withContext(Dispatchers.IO) {
+        require(cambio.id > 0L) { "Movimiento inválido" }
+        require(cambio.cuentaOrigenId != null || cambio.cuentaDestinoId != null) {
+            "El movimiento debe tener cuenta origen y/o destino"
+        }
+        require(cambio.categoriaId > 0L) { "La categoría es obligatoria" }
+        require(cambio.monto > 0.0) { "El monto debe ser mayor a cero" }
+        val creadoEn = normalizeCreadoEn(cambio.creadoEn)
+
+        val actual = movimientoDao.getById(cambio.id)
+            ?: error("No se encontró el movimiento")
+
+        val affectedIds = linkedSetOf(
+            actual.cuentaOrigenId,
+            actual.cuentaDestinoId,
+            cambio.cuentaOrigenId,
+            cambio.cuentaDestinoId,
+        ).filterNotNull()
+
+        for (cuentaId in affectedIds) {
+            val cuenta = cuentaDao.getById(cuentaId)
+                ?: error("Cuenta no encontrada")
+            val proyectado = cuenta.monto -
+                efectoEnCuenta(
+                    cuentaId = cuentaId,
+                    origenId = actual.cuentaOrigenId,
+                    destinoId = actual.cuentaDestinoId,
+                    monto = actual.monto,
+                ) +
+                efectoEnCuenta(
+                    cuentaId = cuentaId,
+                    origenId = cambio.cuentaOrigenId,
+                    destinoId = cambio.cuentaDestinoId,
+                    monto = cambio.monto,
+                )
+            validateSaldoNoNegativo(cuenta, proyectado)
+        }
+
+        val updated = movimientoDao.update(
+            id = cambio.id,
+            cuentaOrigenId = cambio.cuentaOrigenId,
+            cuentaDestinoId = cambio.cuentaDestinoId,
+            categoriaId = cambio.categoriaId,
+            descripcion = cambio.descripcion?.trim()?.ifBlank { null },
+            monto = cambio.monto,
+            creadoEn = creadoEn,
+        )
+        require(updated > 0) { "No se pudo actualizar el movimiento" }
     }
 
     suspend fun listBitacoraPendientes(): List<BitacoraEntrada> = withContext(Dispatchers.IO) {
@@ -214,5 +277,41 @@ class MovimientosRepository(
                     "(saldo actual: ${cuenta.monto})",
             )
         }
+    }
+
+    private fun efectoEnCuenta(
+        cuentaId: Long,
+        origenId: Long?,
+        destinoId: Long?,
+        monto: Double,
+    ): Double {
+        var efecto = 0.0
+        if (origenId == cuentaId) efecto -= monto
+        if (destinoId == cuentaId) efecto += monto
+        return efecto
+    }
+
+    /**
+     * Normaliza a `yyyy-MM-dd HH:mm:ss` (fecha de registro = CREADO_EN).
+     * Acepta también `yyyy-MM-dd` y `yyyy-MM-dd HH:mm`.
+     */
+    private fun normalizeCreadoEn(raw: String): String {
+        val value = raw.trim()
+        require(value.isNotEmpty()) { "La fecha de registro es obligatoria" }
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd HH:mm",
+            "yyyy-MM-dd",
+        )
+        for (pattern in patterns) {
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(value)
+            }.getOrNull() ?: continue
+            return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(parsed)
+        }
+        throw IllegalArgumentException(
+            "Fecha inválida. Usa yyyy-MM-dd HH:mm:ss",
+            ParseException(value, 0),
+        )
     }
 }

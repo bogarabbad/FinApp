@@ -187,6 +187,29 @@ class MovimientoDao(
         }
     }
 
+    fun getById(id: Long, usuarioId: Long = LocalUsuario.ID): Movimiento? {
+        db.rawQuery(
+            """
+            SELECT
+                m.ID, m.USUARIO_ID,
+                m.CUENTA_ORIGEN, origen.NOMBRE AS CUENTA_ORIGEN_NOMBRE,
+                m.CUENTA_DESTINO, destino.NOMBRE AS CUENTA_DESTINO_NOMBRE,
+                m.CATEGORIA, cat.CLAVE AS CATEGORIA_CLAVE, cat.NOMBRE AS CATEGORIA_NOMBRE,
+                cat.DIRECCION AS CATEGORIA_DIRECCION,
+                m.DESCRIPCION, m.MONTO, m.CREADO_EN, m.ACTUALIZADO_EN
+            FROM MOVIMIENTO m
+            LEFT JOIN CUENTAS origen ON origen.ID = m.CUENTA_ORIGEN
+            LEFT JOIN CUENTAS destino ON destino.ID = m.CUENTA_DESTINO
+            INNER JOIN MOVIMIENTOS_CATEGORIAS cat ON cat.ID = m.CATEGORIA
+            WHERE m.ID = ? AND m.USUARIO_ID = ?
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(id.toString(), usuarioId.toString()),
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.toMovimiento() else null
+        }
+    }
+
     fun insert(nuevo: NuevoMovimiento, usuarioId: Long = LocalUsuario.ID): Long {
         val values = ContentValues().apply {
             put("USUARIO_ID", usuarioId)
@@ -207,6 +230,41 @@ class MovimientoDao(
             put("ACTUALIZADO_EN", now())
         }
         return db.insertOrThrow("MOVIMIENTO", null, values)
+    }
+
+    fun update(
+        id: Long,
+        cuentaOrigenId: Long?,
+        cuentaDestinoId: Long?,
+        categoriaId: Long,
+        descripcion: String?,
+        monto: Double,
+        creadoEn: String,
+        usuarioId: Long = LocalUsuario.ID,
+    ): Int {
+        val values = ContentValues().apply {
+            if (cuentaOrigenId != null) {
+                put("CUENTA_ORIGEN", cuentaOrigenId)
+            } else {
+                putNull("CUENTA_ORIGEN")
+            }
+            if (cuentaDestinoId != null) {
+                put("CUENTA_DESTINO", cuentaDestinoId)
+            } else {
+                putNull("CUENTA_DESTINO")
+            }
+            put("CATEGORIA", categoriaId)
+            put("DESCRIPCION", descripcion?.trim().orEmpty().ifBlank { null })
+            put("MONTO", monto)
+            put("CREADO_EN", creadoEn)
+            put("ACTUALIZADO_EN", now())
+        }
+        return db.update(
+            "MOVIMIENTO",
+            values,
+            "ID = ? AND USUARIO_ID = ?",
+            arrayOf(id.toString(), usuarioId.toString()),
+        )
     }
 
     private fun Cursor.toMovimiento(): Movimiento {

@@ -99,13 +99,17 @@ private fun CategoriaRow(
     val haptic = LocalHapticFeedback.current
     OsnovaPressableCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.clave, style = MaterialTheme.typography.titleMedium)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(item.clave, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                 if (!item.descripcion.isNullOrBlank()) {
                     Text(
                         item.descripcion,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
             }

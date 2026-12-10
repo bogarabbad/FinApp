@@ -6,8 +6,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,11 +24,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun OsnovaCard(
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(12.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(6.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     OsnovaCardSurface(
         onClick = null,
         modifier = modifier,
+        contentPadding = contentPadding,
+        verticalArrangement = verticalArrangement,
         content = content,
     )
 }
@@ -36,12 +42,16 @@ fun OsnovaPressableCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     OsnovaCardSurface(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        contentPadding = contentPadding,
+        verticalArrangement = verticalArrangement,
         content = content,
     )
 }
@@ -51,10 +61,12 @@ private fun OsnovaCardSurface(
     onClick: (() -> Unit)?,
     modifier: Modifier,
     enabled: Boolean = true,
+    contentPadding: PaddingValues,
+    verticalArrangement: Arrangement.Vertical,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.medium
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+    val shape = MaterialTheme.shapes.small
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
     val contentColor = MaterialTheme.colorScheme.onSurface
     if (onClick == null) {
@@ -64,10 +76,14 @@ private fun OsnovaCardSurface(
             color = color,
             contentColor = contentColor,
             border = border,
-            shadowElevation = 1.dp,
+            shadowElevation = 0.dp,
             tonalElevation = 0.dp,
         ) {
-            Column(Modifier.padding(16.dp), content = content)
+            Column(
+                modifier = Modifier.padding(contentPadding),
+                verticalArrangement = verticalArrangement,
+                content = content,
+            )
         }
         return
     }
@@ -76,7 +92,7 @@ private fun OsnovaCardSurface(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
+        targetValue = if (pressed && enabled) 0.98f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -97,10 +113,14 @@ private fun OsnovaCardSurface(
         color = color,
         contentColor = contentColor,
         border = border,
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
         tonalElevation = 0.dp,
         interactionSource = interactionSource,
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            verticalArrangement = verticalArrangement,
+            content = content,
+        )
     }
 }

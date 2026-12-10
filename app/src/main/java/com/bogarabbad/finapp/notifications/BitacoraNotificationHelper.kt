@@ -9,10 +9,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.bogarabbad.finapp.R
 import com.bogarabbad.finapp.ui.bitacora.BitacoraQuickActivity
+import com.bogarabbad.finapp.ui.diario.DiarioQuickActivity
 
 /**
  * Notificación persistente en el panel del sistema para registrar
- * previas de gasto (bitácora) con mínima fricción.
+ * previas de gasto (bitácora) y entradas del diario de ánimo.
  */
 object BitacoraNotificationHelper {
     const val CHANNEL_ID = "bitacora_rapida"
@@ -41,17 +42,24 @@ object BitacoraNotificationHelper {
             return
         }
 
-        val quickIntent = BitacoraQuickActivity.intent(appContext)
+        val gastoIntent = BitacoraQuickActivity.intent(appContext)
+        val diarioIntent = DiarioQuickActivity.intent(appContext)
         val contentPending = PendingIntent.getActivity(
             appContext,
             0,
-            quickIntent,
+            gastoIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val actionPending = PendingIntent.getActivity(
+        val gastoActionPending = PendingIntent.getActivity(
             appContext,
             1,
-            quickIntent,
+            gastoIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val diarioActionPending = PendingIntent.getActivity(
+            appContext,
+            2,
+            diarioIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -63,7 +71,12 @@ object BitacoraNotificationHelper {
             .addAction(
                 0,
                 appContext.getString(R.string.bitacora_notification_action),
-                actionPending,
+                gastoActionPending,
+            )
+            .addAction(
+                0,
+                appContext.getString(R.string.diario_notification_action),
+                diarioActionPending,
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)

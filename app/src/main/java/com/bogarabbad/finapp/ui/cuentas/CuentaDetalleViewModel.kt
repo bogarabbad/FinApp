@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.bogarabbad.finapp.data.local.db.SeedData
+import com.bogarabbad.finapp.data.local.model.ActualizarMovimiento
 import com.bogarabbad.finapp.data.local.model.CategoriaCuenta
 import com.bogarabbad.finapp.data.local.model.Cuenta
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
@@ -11,9 +12,17 @@ import com.bogarabbad.finapp.data.local.model.CuentaMetricasConcepto
 import com.bogarabbad.finapp.data.local.model.CuentaMetricasDia
 import com.bogarabbad.finapp.data.local.model.CuentaSaldo
 import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
+import com.bogarabbad.finapp.data.local.model.Movimiento
+import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import com.bogarabbad.finapp.ui.movimientos.ResumenBucketFiltro
+import com.bogarabbad.finapp.ui.movimientos.ResumenCategoriaFiltro
+import com.bogarabbad.finapp.ui.movimientos.ResumenCategoriaGrafica
+import com.bogarabbad.finapp.ui.movimientos.ResumenDireccion
+import com.bogarabbad.finapp.ui.movimientos.ResumenPeriodo
+import com.bogarabbad.finapp.ui.movimientos.filtrarKardex
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -34,24 +43,42 @@ data class CuentaDetalleUiState(
     val permiteNegativos: Boolean = true,
     val monto: Double = 0.0,
     val categorias: List<CategoriaCuenta> = emptyList(),
+    val cuentas: List<Cuenta> = emptyList(),
+    val movimientoCategorias: List<MovimientoCategoria> = emptyList(),
     val saldosEstatus: List<CuentaSaldoEstatus> = emptyList(),
     val saldos: List<CuentaSaldo> = emptyList(),
     val kardex: List<CuentaKardexLinea> = emptyList(),
     val kardexFechaDesde: String = "",
     val kardexFechaHasta: String = "",
+    val resumenPeriodo: ResumenPeriodo = ResumenPeriodo.DIA,
+    val resumenDireccion: ResumenDireccion = ResumenDireccion.TODAS,
+    /** Solo ENTRADA o SALIDA para la gráfica de categorías. */
+    val resumenCategoriaDireccion: ResumenDireccion = ResumenDireccion.SALIDA,
+    val resumenCategoriaGrafica: ResumenCategoriaGrafica = ResumenCategoriaGrafica.BARRAS,
+    val resumenCategoria: ResumenCategoriaFiltro? = null,
+    val resumenBucket: ResumenBucketFiltro? = null,
     val editingSaldo: CuentaSaldo? = null,
     val showSaldoEditor: Boolean = false,
+    val editingMovimiento: Movimiento? = null,
     val ajusteSaldo: String = "",
     val ajusteDescripcion: String = "",
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isAdjusting: Boolean = false,
     val isSaldoBusy: Boolean = false,
+    val isSavingMovimiento: Boolean = false,
     val saved: Boolean = false,
     val dataChanged: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
 ) {
+    val kardexFiltrado: List<CuentaKardexLinea>
+        get() = kardex.filtrarKardex(
+            direccion = resumenDireccion,
+            categoria = resumenCategoria,
+            periodo = resumenPeriodo,
+            bucket = resumenBucket,
+        )
     val isNew: Boolean get() = cuentaId == 0L
 
     val canSave: Boolean
@@ -151,9 +178,135 @@ class CuentaDetalleViewModel(
             it.copy(
                 kardexFechaDesde = defaultKardexDesde(),
                 kardexFechaHasta = defaultKardexHasta(),
+                resumenCategoria = null,
+                resumenBucket = null,
             )
         }
         reloadKardex()
+    }
+
+    fun setResumenPeriodo(value: ResumenPeriodo) {
+        _uiState.update {
+            it.copy(
+                resumenPeriodo = value,
+                resumenBucket = null,
+            )
+        }
+    }
+
+    fun setResumenDireccion(value: ResumenDireccion) {
+        _uiState.update { it.copy(resumenDireccion = value) }
+    }
+
+    fun setResumenCategoriaDireccion(value: ResumenDireccion) {
+        val segura = when (value) {
+            ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
+            ResumenDireccion.SALIDA, ResumenDireccion.TODAS -> ResumenDireccion.SALIDA
+        }
+        _uiState.update { state ->
+            val categoria = state.resumenCategoria?.takeIf {
+                (segura == ResumenDireccion.ENTRADA && it.direccion == 1) ||
+                    (segura == ResumenDireccion.SALIDA && it.direccion == -1)
+            }
+            state.copy(
+                resumenCategoriaDireccion = segura,
+                resumenCategoria = categoria,
+            )
+        }
+    }
+
+    fun setResumenCategoriaGrafica(value: ResumenCategoriaGrafica) {
+        _uiState.update { it.copy(resumenCategoriaGrafica = value) }
+    }
+
+    fun toggleResumenCategoria(nombre: String, direccion: Int) {
+        _uiState.update { state ->
+            val actual = state.resumenCategoria
+            val siguiente = if (
+                actual?.nombre == nombre && actual.direccion == direccion
+            ) {
+                null
+            } else {
+                ResumenCategoriaFiltro(nombre = nombre, direccion = direccion)
+            }
+            state.copy(resumenCategoria = siguiente)
+        }
+    }
+
+    fun clearResumenCategoria() {
+        _uiState.update { it.copy(resumenCategoria = null) }
+    }
+
+    fun toggleResumenBucket(clave: String, etiqueta: String) {
+        _uiState.update { state ->
+            val actual = state.resumenBucket
+            val siguiente = if (actual?.clave == clave) {
+                null
+            } else {
+                ResumenBucketFiltro(clave = clave, etiqueta = etiqueta)
+            }
+            state.copy(resumenBucket = siguiente)
+        }
+    }
+
+    fun clearResumenBucket() {
+        _uiState.update { it.copy(resumenBucket = null) }
+    }
+
+    fun startEditMovimiento(movimientoId: Long) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, successMessage = null) }
+            runCatching {
+                movimientosRepository.getMovimiento(movimientoId)
+                    ?: error("No se encontró el movimiento")
+            }.onSuccess { movimiento ->
+                _uiState.update { it.copy(editingMovimiento = movimiento) }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(errorMessage = error.message ?: "No se pudo abrir el movimiento")
+                }
+            }
+        }
+    }
+
+    fun dismissEditMovimiento() {
+        _uiState.update { it.copy(editingMovimiento = null) }
+    }
+
+    fun saveEditMovimiento(cambio: ActualizarMovimiento) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSavingMovimiento = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                movimientosRepository.actualizarMovimiento(cambio)
+                val cuenta = cuentasRepository.getCuenta(_uiState.value.cuentaId)
+                    ?: error("No se encontró la cuenta")
+                val kardex = fetchKardex(cuenta.id)
+                val cuentas = cuentasRepository.listCuentas()
+                Triple(cuenta, kardex, cuentas)
+            }.onSuccess { (cuenta, kardex, cuentas) ->
+                _uiState.update {
+                    it.copy(
+                        monto = cuenta.monto,
+                        ajusteSaldo = formatMontoInput(cuenta.monto),
+                        kardex = kardex,
+                        cuentas = cuentas,
+                        editingMovimiento = null,
+                        isSavingMovimiento = false,
+                        dataChanged = true,
+                        successMessage = "Movimiento actualizado",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSavingMovimiento = false,
+                        errorMessage = error.message ?: "No se pudo actualizar el movimiento",
+                    )
+                }
+            }
+        }
     }
 
     fun load() {
@@ -162,6 +315,8 @@ class CuentaDetalleViewModel(
             runCatching {
                 val categorias = cuentasRepository.listCategorias()
                 val estatus = cuentasRepository.listSaldosEstatus()
+                val cuentas = cuentasRepository.listCuentas()
+                val movimientoCategorias = movimientosRepository.listCategorias()
                 if (cuentaId > 0L) {
                     val cuenta = cuentasRepository.getCuenta(cuentaId)
                         ?: error("No se encontró la cuenta")
@@ -170,6 +325,8 @@ class CuentaDetalleViewModel(
                     CuentaLoad(
                         categorias = categorias,
                         estatus = estatus,
+                        cuentas = cuentas,
+                        movimientoCategorias = movimientoCategorias,
                         cuenta = cuenta,
                         kardex = kardex,
                         saldos = saldos,
@@ -178,6 +335,8 @@ class CuentaDetalleViewModel(
                     CuentaLoad(
                         categorias = categorias,
                         estatus = estatus,
+                        cuentas = cuentas,
+                        movimientoCategorias = movimientoCategorias,
                         cuenta = Cuenta(
                             clave = "",
                             nombre = "",
@@ -204,6 +363,8 @@ class CuentaDetalleViewModel(
                         },
                         monto = data.cuenta.monto,
                         categorias = data.categorias,
+                        cuentas = data.cuentas,
+                        movimientoCategorias = data.movimientoCategorias,
                         saldosEstatus = data.estatus,
                         saldos = data.saldos,
                         kardex = data.kardex,
@@ -543,6 +704,8 @@ class CuentaDetalleViewModel(
     private data class CuentaLoad(
         val categorias: List<CategoriaCuenta>,
         val estatus: List<CuentaSaldoEstatus>,
+        val cuentas: List<Cuenta>,
+        val movimientoCategorias: List<MovimientoCategoria>,
         val cuenta: Cuenta,
         val kardex: List<CuentaKardexLinea>,
         val saldos: List<CuentaSaldo>,

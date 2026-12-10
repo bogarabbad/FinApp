@@ -48,13 +48,20 @@ enum class OsnovaButtonStyle {
     Text,
 }
 
-private val OsnovaButtonShape = RoundedCornerShape(16.dp)
-private val OsnovaButtonPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+private val OsnovaButtonShape = RoundedCornerShape(12.dp)
+private val OsnovaButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+private val OsnovaTextButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
 private val OsnovaButtonLabelStyle = TextStyle(
     fontFamily = Manrope,
     fontWeight = FontWeight.Bold,
-    fontSize = 19.sp,
-    lineHeight = 24.sp,
+    fontSize = 15.sp,
+    lineHeight = 18.sp,
+)
+private val OsnovaTextButtonLabelStyle = TextStyle(
+    fontFamily = Manrope,
+    fontWeight = FontWeight.Medium,
+    fontSize = 13.sp,
+    lineHeight = 16.sp,
 )
 
 @Composable
@@ -77,8 +84,19 @@ fun OsnovaButton(
         ),
         label = "osnovaButtonPress",
     )
+    val minHeight = if (style == OsnovaButtonStyle.Text) 32.dp else 40.dp
+    val padding = if (style == OsnovaButtonStyle.Text) {
+        OsnovaTextButtonPadding
+    } else {
+        OsnovaButtonPadding
+    }
+    val labelStyle = if (style == OsnovaButtonStyle.Text) {
+        OsnovaTextButtonLabelStyle
+    } else {
+        OsnovaButtonLabelStyle
+    }
     val buttonModifier = modifier
-        .heightIn(min = 48.dp)
+        .heightIn(min = minHeight)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
@@ -98,34 +116,34 @@ fun OsnovaButton(
             modifier = buttonModifier,
             enabled = enabled,
             shape = OsnovaButtonShape,
-            contentPadding = OsnovaButtonPadding,
+            contentPadding = padding,
             interactionSource = interactionSource,
             colors = primaryColors(),
         ) {
-            OsnovaButtonLabel(text = text, loading = loading)
+            OsnovaButtonLabel(text = text, loading = loading, style = labelStyle)
         }
         OsnovaButtonStyle.Secondary -> OutlinedButton(
             onClick = click,
             modifier = buttonModifier,
             enabled = enabled,
             shape = OsnovaButtonShape,
-            contentPadding = OsnovaButtonPadding,
+            contentPadding = padding,
             interactionSource = interactionSource,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
             colors = secondaryColors(),
         ) {
-            OsnovaButtonLabel(text = text, loading = loading)
+            OsnovaButtonLabel(text = text, loading = loading, style = labelStyle)
         }
         OsnovaButtonStyle.Text -> TextButton(
             onClick = click,
             modifier = buttonModifier,
             enabled = enabled,
             shape = OsnovaButtonShape,
-            contentPadding = OsnovaButtonPadding,
+            contentPadding = padding,
             interactionSource = interactionSource,
             colors = textColors(),
         ) {
-            OsnovaButtonLabel(text = text, loading = loading)
+            OsnovaButtonLabel(text = text, loading = loading, style = labelStyle)
         }
     }
 }
@@ -155,11 +173,12 @@ private fun textColors(): ButtonColors = ButtonDefaults.textButtonColors(
 private fun OsnovaButtonLabel(
     text: String,
     loading: Boolean,
+    style: TextStyle,
 ) {
     Box(contentAlignment = Alignment.Center) {
         Text(
             text = text,
-            style = OsnovaButtonLabelStyle,
+            style = style,
             modifier = Modifier.alpha(0f),
         )
         AnimatedContent(
@@ -172,12 +191,12 @@ private fun OsnovaButtonLabel(
         ) { isLoading ->
             if (isLoading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
                     color = LocalContentColor.current,
                 )
             } else {
-                Text(text = text, style = OsnovaButtonLabelStyle)
+                Text(text = text, style = style)
             }
         }
     }

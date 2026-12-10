@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
+import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
 import com.bogarabbad.finapp.data.settings.UiMode
 import com.bogarabbad.finapp.notifications.BitacoraNotificationHelper
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
         val viewModelFactory = AppViewModelFactory(
             cuentasRepository = CuentasRepository(app.database),
             movimientosRepository = MovimientosRepository(app.database),
+            diarioRepository = DiarioRepository(app.database),
             appSettings = app.appSettings,
         )
 
