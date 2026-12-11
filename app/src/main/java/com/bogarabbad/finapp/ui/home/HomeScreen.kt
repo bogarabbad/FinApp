@@ -48,7 +48,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.bogarabbad.finapp.FinApp
 import com.bogarabbad.finapp.data.local.model.BitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.Cuenta
-import com.bogarabbad.finapp.data.local.model.DiarioEntrada
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.OsnovaAmount
 import com.bogarabbad.finapp.ui.components.OsnovaButton
@@ -223,57 +222,6 @@ fun HomeScreen(
                             }
                         }
                     }
-                    AnimatedVisibility(
-                        visible = entered,
-                        enter = fadeIn(tween(320, delayMillis = 90)) + slideInVertically { it / 6 },
-                    ) {
-                        OsnovaCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Diario",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = "Cómo te sientes. Solo texto y la hora del registro.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                OutlinedTextField(
-                                    value = state.diarioTexto,
-                                    onValueChange = viewModel::setDiarioTexto,
-                                    label = { Text("Hoy me siento…") },
-                                    minLines = 3,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                OsnovaButton(
-                                    text = "Registrar",
-                                    onClick = viewModel::registrarDiario,
-                                    enabled = state.canSubmitDiario,
-                                    loading = state.isSavingDiario,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                    if (state.diarioEntradas.isNotEmpty()) {
-                        Text(
-                            text = "Diario reciente",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = "Desliza para eliminar.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        state.diarioEntradas.forEach { entrada ->
-                            OsnovaSwipeRow(
-                                enabled = !state.isSavingDiario,
-                                onSwipe = { viewModel.deleteDiario(entrada) },
-                            ) {
-                                DiarioEntradaRow(entrada = entrada)
-                            }
-                        }
-                    }
                     if (state.pendientes.isNotEmpty()) {
                         Text(
                             text = "Bitácora pendiente",
@@ -370,23 +318,6 @@ private fun BalanceHero(
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun DiarioEntradaRow(
-    entrada: DiarioEntrada,
-) {
-    OsnovaCard(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = entrada.creadoEn.orEmpty(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = entrada.texto,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }
 

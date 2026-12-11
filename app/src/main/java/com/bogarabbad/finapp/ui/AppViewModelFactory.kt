@@ -9,6 +9,7 @@ import com.bogarabbad.finapp.data.settings.AppSettings
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
 import com.bogarabbad.finapp.ui.cuentas.CategoriasCuentasViewModel
 import com.bogarabbad.finapp.ui.cuentas.CuentasViewModel
+import com.bogarabbad.finapp.ui.diario.DiarioViewModel
 import com.bogarabbad.finapp.ui.home.HomeViewModel
 import com.bogarabbad.finapp.ui.movimientos.CategoriasMovimientosViewModel
 import com.bogarabbad.finapp.ui.movimientos.MovimientosViewModel
@@ -23,7 +24,7 @@ class AppViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
             modelClass.isAssignableFrom(HomeViewModel::class.java) -> {
-                HomeViewModel(cuentasRepository, movimientosRepository, diarioRepository) as T
+                HomeViewModel(cuentasRepository, movimientosRepository) as T
             }
             modelClass.isAssignableFrom(CuentasViewModel::class.java) -> {
                 CuentasViewModel(cuentasRepository) as T
@@ -39,6 +40,9 @@ class AppViewModelFactory(
             }
             modelClass.isAssignableFrom(ConfiguracionViewModel::class.java) -> {
                 ConfiguracionViewModel(appSettings) as T
+            }
+            modelClass.isAssignableFrom(DiarioViewModel::class.java) -> {
+                DiarioViewModel(diarioRepository) as T
             }
             else -> error("ViewModel desconocido: ${modelClass.name}")
         }

@@ -1,6 +1,7 @@
 package com.bogarabbad.finapp.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,11 +11,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,6 +41,8 @@ import com.bogarabbad.finapp.ui.components.OsnovaNavItem
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionScreen
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
 import com.bogarabbad.finapp.ui.cuentas.CuentasModuleScreen
+import com.bogarabbad.finapp.ui.diario.DiarioScreen
+import com.bogarabbad.finapp.ui.diario.DiarioViewModel
 import com.bogarabbad.finapp.ui.home.HomeScreen
 import com.bogarabbad.finapp.ui.home.HomeViewModel
 import com.bogarabbad.finapp.ui.movimientos.MovimientosModuleScreen
@@ -62,11 +68,17 @@ fun FinAppRoot(
         RootDestination(AppDestination.Movimientos, Icons.Outlined.ReceiptLong, "Movimientos"),
         RootDestination(AppDestination.Configuracion, Icons.Outlined.Settings, "Ajustes"),
     )
-    val title = destinations
-        .firstOrNull { it.destination.route == currentRoute }
-        ?.destination
-        ?.title
-        ?: stringResource(R.string.app_name)
+    val primaryRoutes = destinations.map { it.destination.route }.toSet()
+    val showBottomBar = currentRoute in primaryRoutes
+    val isDiario = currentRoute == AppDestination.Diario.route
+    val title = when (currentRoute) {
+        AppDestination.Diario.route -> AppDestination.Diario.title
+        else -> destinations
+            .firstOrNull { it.destination.route == currentRoute }
+            ?.destination
+            ?.title
+            ?: stringResource(R.string.app_name)
+    }
 
     fun open(route: String) {
         if (currentRoute == route) return
@@ -91,6 +103,16 @@ fun FinAppRoot(
                         Text(text = value, style = MaterialTheme.typography.headlineSmall)
                     }
                 },
+                navigationIcon = {
+                    if (isDiario) {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Regresar",
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
@@ -98,17 +120,27 @@ fun FinAppRoot(
             )
         },
         bottomBar = {
-            OsnovaNavBar(
-                items = destinations.map {
-                    OsnovaNavItem(
-                        route = it.destination.route,
-                        label = it.barLabel,
-                        icon = it.icon,
-                    )
-                },
-                selectedRoute = currentRoute,
-                onSelect = { open(it.route) },
-            )
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(120)),
+            ) {
+                OsnovaNavBar(
+                    items = destinations.map {
+                        OsnovaNavItem(
+                            route = it.destination.route,
+                            label = it.barLabel,
+                            icon = it.icon,
+                        )
+                    },
+                    selectedRoute = if (isDiario) {
+                        AppDestination.Configuracion.route
+                    } else {
+                        currentRoute
+                    },
+                    onSelect = { open(it.route) },
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
@@ -131,7 +163,18 @@ fun FinAppRoot(
             }
             appScreen(AppDestination.Configuracion.route) {
                 val viewModel: ConfiguracionViewModel = viewModel(factory = viewModelFactory)
-                ConfiguracionScreen(viewModel = viewModel)
+                ConfiguracionScreen(
+                    viewModel = viewModel,
+                    onOpenDiario = {
+                        navController.navigate(AppDestination.Diario.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            appScreen(AppDestination.Diario.route) {
+                val viewModel: DiarioViewModel = viewModel(factory = viewModelFactory)
+                DiarioScreen(viewModel = viewModel)
             }
         }
     }

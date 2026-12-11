@@ -8,4 +8,5 @@ sealed class AppDestination(
     data object Cuentas : AppDestination("cuentas", "Cuentas")
     data object Movimientos : AppDestination("movimientos", "Movimientos")
     data object Configuracion : AppDestination("configuracion", "Configuración")
+    data object Diario : AppDestination("diario", "Diario")
 }
