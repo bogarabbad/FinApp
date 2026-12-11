@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bogarabbad.finapp.data.local.model.ActualizarMovimiento
 import com.bogarabbad.finapp.data.local.model.Cuenta
+import com.bogarabbad.finapp.data.local.model.GuardarTransferencia
 import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.MovimientoFiltro
@@ -130,6 +131,70 @@ class MovimientosViewModel(
                         isLoading = false,
                         refreshNonce = it.refreshNonce + 1,
                         errorMessage = error.message ?: "Error al cargar movimientos",
+                    )
+                }
+            }
+        }
+    }
+
+    fun saveTransferencia(datos: GuardarTransferencia) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                repository.guardarTransferencia(datos)
+                loadSnapshot(_uiState.value)
+            }.onSuccess { snapshot ->
+                _uiState.update {
+                    it.copy(
+                        categorias = snapshot.categorias,
+                        cuentas = snapshot.cuentas,
+                        items = snapshot.items,
+                        editing = null,
+                        isSaving = false,
+                        isLoading = false,
+                        refreshNonce = it.refreshNonce + 1,
+                        successMessage = "Transferencia actualizada",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "No se pudo actualizar la transferencia",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteTransferencia(id: Long) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                repository.eliminarTransferencia(id)
+                loadSnapshot(_uiState.value)
+            }.onSuccess { snapshot ->
+                _uiState.update {
+                    it.copy(
+                        categorias = snapshot.categorias,
+                        cuentas = snapshot.cuentas,
+                        items = snapshot.items,
+                        editing = null,
+                        isSaving = false,
+                        isLoading = false,
+                        refreshNonce = it.refreshNonce + 1,
+                        successMessage = "Transferencia eliminada",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "No se pudo eliminar la transferencia",
                     )
                 }
             }

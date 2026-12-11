@@ -45,7 +45,7 @@ data class HomeUiState(
         get() = categoriaSeleccionada?.direccion ?: -1
 
     fun categoriasPorDireccion(direccion: Int): List<MovimientoCategoria> =
-        categorias.filter { it.direccion == direccion }
+        categorias.filter { it.direccion == direccion && !it.esTransferencia }
 
     val canSubmit: Boolean
         get() = cuentaId != null &&
@@ -297,7 +297,7 @@ class HomeViewModel(
         preferredId: Long?,
         direccion: Int,
     ): Long? {
-        val delSentido = categorias.filter { it.direccion == direccion }
+        val delSentido = categorias.filter { it.direccion == direccion && !it.esTransferencia }
         if (preferredId != null && delSentido.any { it.id == preferredId }) {
             return preferredId
         }

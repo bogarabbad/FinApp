@@ -19,12 +19,21 @@ data class Movimiento(
     val saldoOrigenDespues: Double? = null,
     /** Saldo contable de la cuenta destino justo después de este movimiento. */
     val saldoDestinoDespues: Double? = null,
-)
+) {
+    /**
+     * Traspaso entre dos cuentas. No es ingreso ni egreso:
+     * el origen baja y el destino sube por el mismo monto.
+     */
+    val esTransferencia: Boolean
+        get() = TransferenciaRules.esMovimientoTransferencia(cuentaOrigenId, cuentaDestinoId)
+}
 
 data class MovimientoFiltro(
     val fechaDesde: String? = null,
     val fechaHasta: String? = null,
     val categoriaId: Long? = null,
+    /** true = solo transferencias; false = excluirlas; null = todas. */
+    val soloTransferencias: Boolean? = null,
 )
 
 data class NuevoMovimiento(
@@ -33,6 +42,8 @@ data class NuevoMovimiento(
     val categoriaId: Long,
     val descripcion: String? = null,
     val monto: Double,
+    /** Fecha de registro `yyyy-MM-dd HH:mm:ss`. Nulo usa la hora actual. */
+    val creadoEn: String? = null,
 )
 
 /**
@@ -63,6 +74,10 @@ data class CuentaKardexLinea(
     val entrada: Double,
     val salida: Double,
     val saldo: Double,
+    /** Traspaso entre cuentas. No entra en totales de ingreso ni egreso. */
+    val esTransferencia: Boolean = false,
+    /** La otra cuenta del traspaso, si [esTransferencia]. */
+    val contraparte: String? = null,
 )
 
 /** Totales de ingreso/egreso de una cuenta en un día (`yyyy-MM-dd`). */

@@ -85,14 +85,15 @@ fun List<CuentaKardexLinea>.toResumen(
         categoria = categoria,
         periodo = periodo,
         bucket = bucket,
-    )
+    ).sinTransferencias()
     // La gráfica de periodo conserva todos los buckets para poder cambiar el filtro.
+    // Las transferencias no entran: no son ingreso ni egreso.
     val lineasPeriodo = filtrarKardex(
         direccion = direccion,
         categoria = categoria,
         periodo = periodo,
         bucket = null,
-    )
+    ).sinTransferencias()
     val dirCategoria = when (direccionCategoria) {
         ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
         ResumenDireccion.SALIDA, ResumenDireccion.TODAS -> ResumenDireccion.SALIDA
@@ -103,7 +104,7 @@ fun List<CuentaKardexLinea>.toResumen(
         categoria = null,
         periodo = periodo,
         bucket = bucket,
-    )
+    ).sinTransferencias()
     val porPeriodo = construirPeriodos(
         lineas = lineasPeriodo,
         fechaDesde = fechaDesde,
@@ -167,6 +168,10 @@ internal fun etiquetaBucketSeleccionado(
     }
     ResumenPeriodo.SEMANA -> "Semana: ${bucket.etiqueta}"
     ResumenPeriodo.ANIO -> "Mes: ${bucket.etiqueta}"
+}
+
+private fun List<CuentaKardexLinea>.sinTransferencias(): List<CuentaKardexLinea> {
+    return filter { !it.esTransferencia }
 }
 
 private fun CuentaKardexLinea.coincideDireccion(direccion: ResumenDireccion): Boolean =

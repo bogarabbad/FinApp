@@ -34,6 +34,18 @@ class MovimientoDao(
                 append(" AND m.CATEGORIA = ?")
                 args.add(filtro.categoriaId.toString())
             }
+            when (filtro.soloTransferencias) {
+                true -> append(
+                    " AND m.CUENTA_ORIGEN IS NOT NULL" +
+                        " AND m.CUENTA_DESTINO IS NOT NULL" +
+                        " AND m.CUENTA_ORIGEN != m.CUENTA_DESTINO",
+                )
+                false -> append(
+                    " AND (m.CUENTA_ORIGEN IS NULL OR m.CUENTA_DESTINO IS NULL" +
+                        " OR m.CUENTA_ORIGEN = m.CUENTA_DESTINO)",
+                )
+                null -> Unit
+            }
         }
 
         db.rawQuery(
@@ -137,6 +149,8 @@ class MovimientoDao(
                 m.ID,
                 m.CUENTA_ORIGEN,
                 m.CUENTA_DESTINO,
+                origen.NOMBRE AS CUENTA_ORIGEN_NOMBRE,
+                destino.NOMBRE AS CUENTA_DESTINO_NOMBRE,
                 m.DESCRIPCION,
                 m.MONTO,
                 m.CREADO_EN,
@@ -144,6 +158,8 @@ class MovimientoDao(
                 cat.CLAVE AS CATEGORIA_CLAVE
             FROM MOVIMIENTO m
             INNER JOIN MOVIMIENTOS_CATEGORIAS cat ON cat.ID = m.CATEGORIA
+            LEFT JOIN CUENTAS origen ON origen.ID = m.CUENTA_ORIGEN
+            LEFT JOIN CUENTAS destino ON destino.ID = m.CUENTA_DESTINO
             WHERE m.USUARIO_ID = ?
               AND (m.CUENTA_ORIGEN = ? OR m.CUENTA_DESTINO = ?)
             ORDER BY m.CREADO_EN ASC, m.ID ASC
@@ -166,6 +182,16 @@ class MovimientoDao(
                     val concepto = cursor.getStringOrNull("CATEGORIA_NOMBRE")
                         ?.takeIf { it.isNotBlank() }
                         ?: cursor.getStringOrNull("CATEGORIA_CLAVE").orEmpty()
+                    val origenId = if (cursor.isNull(origenIndex)) null else cursor.getLong(origenIndex)
+                    val destinoId = if (cursor.isNull(destinoIndex)) null else cursor.getLong(destinoIndex)
+                    val esTransferencia = origenId != null &&
+                        destinoId != null &&
+                        origenId != destinoId
+                    val contraparte = when {
+                        esTransferencia && esOrigen -> cursor.getStringOrNull("CUENTA_DESTINO_NOMBRE")
+                        esTransferencia && esDestino -> cursor.getStringOrNull("CUENTA_ORIGEN_NOMBRE")
+                        else -> null
+                    }
                     add(
                         CuentaKardexLinea(
                             movimientoId = cursor.getLong(cursor.getColumnIndexOrThrow("ID")),
@@ -175,6 +201,8 @@ class MovimientoDao(
                             entrada = entrada,
                             salida = salida,
                             saldo = saldo,
+                            esTransferencia = esTransferencia,
+                            contraparte = contraparte,
                         ),
                     )
                 }
@@ -226,8 +254,9 @@ class MovimientoDao(
             put("CATEGORIA", nuevo.categoriaId)
             put("DESCRIPCION", nuevo.descripcion?.trim().orEmpty().ifBlank { null })
             put("MONTO", nuevo.monto)
-            put("CREADO_EN", now())
+            put("CREADO_EN", nuevo.creadoEn?.takeIf { it.isNotBlank() } ?: now())
             put("ACTUALIZADO_EN", now())
+            put("SINCRONIZADO", 0)
         }
         return db.insertOrThrow("MOVIMIENTO", null, values)
     }
@@ -258,10 +287,19 @@ class MovimientoDao(
             put("MONTO", monto)
             put("CREADO_EN", creadoEn)
             put("ACTUALIZADO_EN", now())
+            put("SINCRONIZADO", 0)
         }
         return db.update(
             "MOVIMIENTO",
             values,
+            "ID = ? AND USUARIO_ID = ?",
+            arrayOf(id.toString(), usuarioId.toString()),
+        )
+    }
+
+    fun delete(id: Long, usuarioId: Long = LocalUsuario.ID): Int {
+        return db.delete(
+            "MOVIMIENTO",
             "ID = ? AND USUARIO_ID = ?",
             arrayOf(id.toString(), usuarioId.toString()),
         )

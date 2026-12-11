@@ -57,7 +57,8 @@ BEGIN
             FROM MOVIMIENTO m
             WHERE m.CUENTA_ORIGEN = CUENTAS.ID OR m.CUENTA_DESTINO = CUENTAS.ID
         ),
-        ACTUALIZADO_EN = datetime('now')
+        ACTUALIZADO_EN = datetime('now'),
+        SINCRONIZADO = 0
     WHERE ID = NEW.CUENTA_ORIGEN OR ID = NEW.CUENTA_DESTINO;
 END;
 
@@ -78,7 +79,8 @@ BEGIN
             FROM MOVIMIENTO m
             WHERE m.CUENTA_ORIGEN = CUENTAS.ID OR m.CUENTA_DESTINO = CUENTAS.ID
         ),
-        ACTUALIZADO_EN = datetime('now')
+        ACTUALIZADO_EN = datetime('now'),
+        SINCRONIZADO = 0
     WHERE ID IN (
         OLD.CUENTA_ORIGEN,
         OLD.CUENTA_DESTINO,
@@ -104,7 +106,8 @@ BEGIN
             FROM MOVIMIENTO m
             WHERE m.CUENTA_ORIGEN = CUENTAS.ID OR m.CUENTA_DESTINO = CUENTAS.ID
         ),
-        ACTUALIZADO_EN = datetime('now')
+        ACTUALIZADO_EN = datetime('now'),
+        SINCRONIZADO = 0
     WHERE ID = OLD.CUENTA_ORIGEN OR ID = OLD.CUENTA_DESTINO;
 END;
 

@@ -72,6 +72,7 @@ import com.bogarabbad.finapp.ui.components.OsnovaMessageEffect
 import com.bogarabbad.finapp.ui.components.OsnovaShimmerList
 import com.bogarabbad.finapp.ui.components.OsnovaTabRow
 import com.bogarabbad.finapp.ui.movimientos.MovimientoEditorSheet
+import com.bogarabbad.finapp.ui.movimientos.TransferenciaEditorSheet
 import com.bogarabbad.finapp.ui.movimientos.MovimientosResumenPanel
 import com.bogarabbad.finapp.ui.movimientos.ResumenDireccion
 import com.bogarabbad.finapp.ui.movimientos.rangoMovimientos
@@ -216,14 +217,25 @@ fun CuentaDetalleScreen(
     }
 
     state.editingMovimiento?.let { editing ->
-        MovimientoEditorSheet(
-            movimiento = editing,
-            cuentas = state.cuentas,
-            categorias = state.movimientoCategorias,
-            saving = state.isSavingMovimiento,
-            onDismiss = viewModel::dismissEditMovimiento,
-            onSave = viewModel::saveEditMovimiento,
-        )
+        if (editing.esTransferencia) {
+            TransferenciaEditorSheet(
+                cuentas = state.cuentas,
+                movimiento = editing,
+                saving = state.isSavingMovimiento,
+                onDismiss = viewModel::dismissEditMovimiento,
+                onSave = viewModel::saveTransferencia,
+                onDelete = { viewModel.deleteTransferencia(editing.id) },
+            )
+        } else {
+            MovimientoEditorSheet(
+                movimiento = editing,
+                cuentas = state.cuentas,
+                categorias = state.movimientoCategorias,
+                saving = state.isSavingMovimiento,
+                onDismiss = viewModel::dismissEditMovimiento,
+                onSave = viewModel::saveEditMovimiento,
+            )
+        }
     }
 
     if (state.showSaldoEditor && state.editingSaldo != null) {
@@ -956,10 +968,15 @@ private fun KardexRow(
     } else {
         "−${currency.format(monto)}"
     }
-    val montoColor = if (esEntrada) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.error
+    val titulo = when {
+        linea.esTransferencia && esEntrada -> "Transferencia recibida"
+        linea.esTransferencia -> "Transferencia enviada"
+        else -> linea.concepto
+    }
+    val montoColor = when {
+        linea.esTransferencia -> MaterialTheme.colorScheme.onSurface
+        esEntrada -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
     }
     val saldoColor = if (linea.saldo < 0.0) {
         MaterialTheme.colorScheme.error
@@ -968,7 +985,14 @@ private fun KardexRow(
     }
     val meta = buildString {
         append(linea.fecha.orEmpty())
-        append(if (esEntrada) " · Entrada" else " · Salida")
+        when {
+            linea.esTransferencia && !linea.contraparte.isNullOrBlank() -> {
+                append(if (esEntrada) " · De " else " · A ")
+                append(linea.contraparte)
+            }
+            linea.esTransferencia -> Unit
+            else -> append(if (esEntrada) " · Entrada" else " · Salida")
+        }
         if (!linea.descripcion.isNullOrBlank()) {
             append(" · ")
             append(linea.descripcion)
@@ -992,7 +1016,7 @@ private fun KardexRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = linea.concepto,
+                    text = titulo,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

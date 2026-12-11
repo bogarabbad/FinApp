@@ -38,6 +38,7 @@ import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.DateField
 import com.bogarabbad.finapp.ui.components.OsnovaAmount
+import com.bogarabbad.finapp.ui.components.OsnovaAmountTone
 import com.bogarabbad.finapp.ui.components.OsnovaButton
 import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
 import com.bogarabbad.finapp.ui.components.OsnovaCard
@@ -152,14 +153,25 @@ fun MovimientosScreen(
     }
 
     state.editing?.let { editing ->
-        MovimientoEditorSheet(
-            movimiento = editing,
-            cuentas = state.cuentas,
-            categorias = state.categorias,
-            saving = state.isSaving,
-            onDismiss = viewModel::dismissEdit,
-            onSave = viewModel::saveEdit,
-        )
+        if (editing.esTransferencia) {
+            TransferenciaEditorSheet(
+                cuentas = state.cuentas,
+                movimiento = editing,
+                saving = state.isSaving,
+                onDismiss = viewModel::dismissEdit,
+                onSave = viewModel::saveTransferencia,
+                onDelete = { viewModel.deleteTransferencia(editing.id) },
+            )
+        } else {
+            MovimientoEditorSheet(
+                movimiento = editing,
+                cuentas = state.cuentas,
+                categorias = state.categorias,
+                saving = state.isSaving,
+                onDismiss = viewModel::dismissEdit,
+                onSave = viewModel::saveEdit,
+            )
+        }
     }
 
     if (showFilters) {
@@ -239,7 +251,7 @@ private fun MovimientosFiltersSheet(
                 selected = categoriaId == null,
                 onClick = { onCategoriaChange(null) },
             )
-            categorias.forEach { categoria ->
+            categorias.filter { !it.esTransferencia }.forEach { categoria ->
                 OsnovaFilterChip(
                     label = categoria.nombre,
                     selected = categoriaId == categoria.id,
@@ -292,7 +304,11 @@ private fun MovimientoRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = item.categoriaNombre ?: item.categoriaClave.orEmpty(),
+                    text = if (item.esTransferencia) {
+                        "Transferencia"
+                    } else {
+                        item.categoriaNombre ?: item.categoriaClave.orEmpty()
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                 )
@@ -329,7 +345,11 @@ private fun MovimientoRow(
             }
             OsnovaAmount(
                 text = montoLabel,
-                tone = amountTone(item.categoriaDireccion),
+                tone = if (item.esTransferencia) {
+                    OsnovaAmountTone.Neutral
+                } else {
+                    amountTone(item.categoriaDireccion)
+                },
             )
         }
     }
@@ -353,6 +373,7 @@ private fun buildSaldosLabel(item: Movimiento, currency: NumberFormat): String {
 
 private fun formatSignedMonto(item: Movimiento, currency: NumberFormat): String {
     val formatted = currency.format(item.monto)
+    if (item.esTransferencia) return formatted
     return when (item.categoriaDireccion) {
         -1 -> "−$formatted"
         1 -> "+$formatted"

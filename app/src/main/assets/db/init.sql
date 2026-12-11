@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS MOVIMIENTOS_CATEGORIAS (
     NOMBRE TEXT NOT NULL,
     DESCRIPCION TEXT,
     DIRECCION INTEGER NOT NULL CHECK (DIRECCION IN (1, -1)),
+    -- 1 = categoría reservada de transferencias entre cuentas.
+    -- Su DIRECCION no la convierte en ingreso ni egreso.
+    ES_TRANSFERENCIA INTEGER NOT NULL DEFAULT 0 CHECK (ES_TRANSFERENCIA IN (0, 1)),
     CREADO_EN TEXT NOT NULL DEFAULT (datetime('now')),
     ACTUALIZADO_EN TEXT NOT NULL DEFAULT (datetime('now')),
     SINCRONIZADO INTEGER NOT NULL DEFAULT 0 CHECK (SINCRONIZADO IN (0, 1)),
@@ -67,6 +70,8 @@ CREATE TABLE IF NOT EXISTS MOVIMIENTOS_CATEGORIAS (
 
 -- Kardex contable de cuentas.
 -- Salida: CUENTA_ORIGEN. Entrada: CUENTA_DESTINO.
+-- Transferencia entre cuentas: las dos columnas vienen llenas y son distintas.
+-- Ese movimiento no es ingreso ni egreso: resta en origen y suma en destino.
 -- Debe existir al menos una de las dos cuentas (no ambas NULL).
 CREATE TABLE IF NOT EXISTS MOVIMIENTO (
     ID INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -18,6 +18,7 @@ import com.bogarabbad.finapp.ui.components.OsnovaTabRow
 
 private enum class MovimientosTab(val label: String) {
     Movimientos("Movimientos"),
+    Transferencias("Transferencias"),
     Categorias("Categorías"),
 }
 
@@ -44,6 +45,10 @@ fun MovimientosModuleScreen(
                 MovimientosTab.Movimientos -> {
                     val viewModel: MovimientosViewModel = viewModel(factory = viewModelFactory)
                     MovimientosScreen(viewModel = viewModel)
+                }
+                MovimientosTab.Transferencias -> {
+                    val viewModel: TransferenciasViewModel = viewModel(factory = viewModelFactory)
+                    TransferenciasScreen(viewModel = viewModel)
                 }
                 MovimientosTab.Categorias -> {
                     val viewModel: CategoriasMovimientosViewModel = viewModel(factory = viewModelFactory)

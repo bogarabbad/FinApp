@@ -34,5 +34,5 @@ object SchemaVersion {
      */
     const val PRODUCTION_BASELINE = 11
 
-    const val CURRENT = 15
+    const val CURRENT = 16
 }

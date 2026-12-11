@@ -12,11 +12,13 @@ import com.bogarabbad.finapp.data.local.model.ActualizarMovimiento
 import com.bogarabbad.finapp.data.local.model.BitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.Cuenta
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
+import com.bogarabbad.finapp.data.local.model.GuardarTransferencia
 import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.MovimientoFiltro
 import com.bogarabbad.finapp.data.local.model.NuevaBitacoraEntrada
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
+import com.bogarabbad.finapp.data.local.model.TransferenciaRules
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -48,11 +50,27 @@ class MovimientosRepository(
         require(normalized.direccion == 1 || normalized.direccion == -1) {
             "La dirección debe ser Entrada (1) o Salida (-1)"
         }
+        val claveReservada = normalized.clave.equals(TransferenciaRules.CLAVE_CATEGORIA, ignoreCase = true)
+        val actual = if (normalized.id == 0L) {
+            null
+        } else {
+            categoriaDao.getAll().firstOrNull { it.id == normalized.id }
+        }
+        val paraGuardar = if (actual?.esTransferencia == true) {
+            normalized.copy(
+                clave = TransferenciaRules.CLAVE_CATEGORIA,
+                esTransferencia = true,
+                direccion = actual.direccion,
+            )
+        } else {
+            require(!claveReservada) { "La clave TRANSFERENCIA está reservada" }
+            normalized.copy(esTransferencia = false)
+        }
         try {
-            if (normalized.id == 0L) {
-                categoriaDao.insert(normalized)
+            if (paraGuardar.id == 0L) {
+                categoriaDao.insert(paraGuardar)
             } else {
-                categoriaDao.update(normalized)
+                categoriaDao.update(paraGuardar)
             }
         } catch (error: SQLiteConstraintException) {
             throw IllegalArgumentException("Ya existe una categoría con esa clave", error)
@@ -60,8 +78,14 @@ class MovimientosRepository(
     }
 
     suspend fun deleteCategoria(id: Long) = withContext(Dispatchers.IO) {
-        require(!SeedData.isProtectedMovimientoCategoria(id)) {
-            "La categoría seed del sistema no se puede eliminar"
+        val existente = categoriaDao.getAll().firstOrNull { it.id == id }
+            ?: error("No se encontró la categoría")
+        require(!SeedData.isProtectedMovimientoCategoria(existente)) {
+            if (existente.esTransferencia) {
+                "La categoría de transferencia no se puede eliminar"
+            } else {
+                "La categoría seed del sistema no se puede eliminar"
+            }
         }
         try {
             val deleted = categoriaDao.delete(id)
@@ -119,47 +143,119 @@ class MovimientosRepository(
         }
         require(cambio.categoriaId > 0L) { "La categoría es obligatoria" }
         require(cambio.monto > 0.0) { "El monto debe ser mayor a cero" }
+        require(!TransferenciaRules.esMovimientoTransferencia(cambio.cuentaOrigenId, cambio.cuentaDestinoId)) {
+            "Usa Transferencias para mover dinero entre cuentas"
+        }
         val creadoEn = normalizeCreadoEn(cambio.creadoEn)
 
-        val actual = movimientoDao.getById(cambio.id)
-            ?: error("No se encontró el movimiento")
-
-        val affectedIds = linkedSetOf(
-            actual.cuentaOrigenId,
-            actual.cuentaDestinoId,
-            cambio.cuentaOrigenId,
-            cambio.cuentaDestinoId,
-        ).filterNotNull()
-
-        for (cuentaId in affectedIds) {
-            val cuenta = cuentaDao.getById(cuentaId)
-                ?: error("Cuenta no encontrada")
-            val proyectado = cuenta.monto -
-                efectoEnCuenta(
-                    cuentaId = cuentaId,
-                    origenId = actual.cuentaOrigenId,
-                    destinoId = actual.cuentaDestinoId,
-                    monto = actual.monto,
-                ) +
-                efectoEnCuenta(
-                    cuentaId = cuentaId,
-                    origenId = cambio.cuentaOrigenId,
-                    destinoId = cambio.cuentaDestinoId,
-                    monto = cambio.monto,
-                )
-            validateSaldoNoNegativo(cuenta, proyectado)
+        inTransaction {
+            val actual = movimientoDao.getById(cambio.id)
+                ?: error("No se encontró el movimiento")
+            require(!actual.esTransferencia) {
+                "Edita la transferencia en Transferencias"
+            }
+            validarSaldosProyectados(
+                cuentas = listOf(
+                    actual.cuentaOrigenId,
+                    actual.cuentaDestinoId,
+                    cambio.cuentaOrigenId,
+                    cambio.cuentaDestinoId,
+                ),
+                origenAntes = actual.cuentaOrigenId,
+                destinoAntes = actual.cuentaDestinoId,
+                montoAntes = actual.monto,
+                origenDespues = cambio.cuentaOrigenId,
+                destinoDespues = cambio.cuentaDestinoId,
+                montoDespues = cambio.monto,
+            )
+            val updated = movimientoDao.update(
+                id = cambio.id,
+                cuentaOrigenId = cambio.cuentaOrigenId,
+                cuentaDestinoId = cambio.cuentaDestinoId,
+                categoriaId = cambio.categoriaId,
+                descripcion = cambio.descripcion?.trim()?.ifBlank { null },
+                monto = cambio.monto,
+                creadoEn = creadoEn,
+            )
+            require(updated > 0) { "No se pudo actualizar el movimiento" }
         }
+    }
 
-        val updated = movimientoDao.update(
-            id = cambio.id,
-            cuentaOrigenId = cambio.cuentaOrigenId,
-            cuentaDestinoId = cambio.cuentaDestinoId,
-            categoriaId = cambio.categoriaId,
-            descripcion = cambio.descripcion?.trim()?.ifBlank { null },
-            monto = cambio.monto,
-            creadoEn = creadoEn,
+    /**
+     * Crea o actualiza una transferencia: un solo movimiento con origen y destino.
+     * Los triggers recalculan el saldo de las dos cuentas en la misma transacción.
+     */
+    suspend fun guardarTransferencia(datos: GuardarTransferencia): Long = withContext(Dispatchers.IO) {
+        TransferenciaRules.validarCuentasYMonto(
+            origenId = datos.cuentaOrigenId,
+            destinoId = datos.cuentaDestinoId,
+            monto = datos.monto,
         )
-        require(updated > 0) { "No se pudo actualizar el movimiento" }
+        val creadoEn = normalizeCreadoEn(datos.creadoEn)
+        val descripcion = datos.descripcion?.trim()?.ifBlank { null }
+        inTransaction {
+            val categoriaId = idCategoriaTransferencia()
+            if (datos.id == null || datos.id == 0L) {
+                insertMovimientoValidado(
+                    NuevoMovimiento(
+                        cuentaOrigenId = datos.cuentaOrigenId,
+                        cuentaDestinoId = datos.cuentaDestinoId,
+                        categoriaId = categoriaId,
+                        descripcion = descripcion,
+                        monto = datos.monto,
+                        creadoEn = creadoEn,
+                    ),
+                )
+            } else {
+                val actual = movimientoDao.getById(datos.id)
+                    ?: error("No se encontró la transferencia")
+                require(actual.esTransferencia) {
+                    "Este movimiento no es una transferencia"
+                }
+                validarSaldosProyectados(
+                    cuentas = listOf(
+                        actual.cuentaOrigenId,
+                        actual.cuentaDestinoId,
+                        datos.cuentaOrigenId,
+                        datos.cuentaDestinoId,
+                    ),
+                    origenAntes = actual.cuentaOrigenId,
+                    destinoAntes = actual.cuentaDestinoId,
+                    montoAntes = actual.monto,
+                    origenDespues = datos.cuentaOrigenId,
+                    destinoDespues = datos.cuentaDestinoId,
+                    montoDespues = datos.monto,
+                )
+                val updated = movimientoDao.update(
+                    id = datos.id,
+                    cuentaOrigenId = datos.cuentaOrigenId,
+                    cuentaDestinoId = datos.cuentaDestinoId,
+                    categoriaId = categoriaId,
+                    descripcion = descripcion,
+                    monto = datos.monto,
+                    creadoEn = creadoEn,
+                )
+                require(updated > 0) { "No se pudo actualizar la transferencia" }
+                datos.id
+            }
+        }
+    }
+
+    /**
+     * Borra la transferencia y revierte el saldo de origen y destino.
+     * El trigger AFTER DELETE corre dentro de la misma transacción.
+     */
+    suspend fun eliminarTransferencia(id: Long) = withContext(Dispatchers.IO) {
+        require(id > 0L) { "Transferencia inválida" }
+        inTransaction {
+            val actual = movimientoDao.getById(id)
+                ?: error("No se encontró la transferencia")
+            require(actual.esTransferencia) {
+                "Solo puedes eliminar transferencias entre cuentas"
+            }
+            val deleted = movimientoDao.delete(id)
+            require(deleted > 0) { "No se pudo eliminar la transferencia" }
+        }
     }
 
     suspend fun listBitacoraPendientes(): List<BitacoraEntrada> = withContext(Dispatchers.IO) {
@@ -253,21 +349,69 @@ class MovimientosRepository(
         }
         require(nuevo.categoriaId > 0L) { "La categoría es obligatoria" }
         require(nuevo.monto > 0.0) { "El monto debe ser mayor a cero" }
+        if (nuevo.cuentaOrigenId != null && nuevo.cuentaOrigenId == nuevo.cuentaDestinoId) {
+            error("La cuenta de origen y la de destino deben ser distintas")
+        }
 
-        nuevo.cuentaOrigenId?.let { id ->
-            val cuenta = cuentaDao.getById(id) ?: error("Cuenta origen no encontrada")
-            validateSaldoNoNegativo(cuenta, cuenta.monto - nuevo.monto)
-        }
-        nuevo.cuentaDestinoId?.let { id ->
-            if (id != nuevo.cuentaOrigenId) {
-                val cuenta = cuentaDao.getById(id) ?: error("Cuenta destino no encontrada")
-                validateSaldoNoNegativo(cuenta, cuenta.monto + nuevo.monto)
-            }
-        }
+        validarSaldosProyectados(
+            cuentas = listOf(nuevo.cuentaOrigenId, nuevo.cuentaDestinoId),
+            origenAntes = null,
+            destinoAntes = null,
+            montoAntes = 0.0,
+            origenDespues = nuevo.cuentaOrigenId,
+            destinoDespues = nuevo.cuentaDestinoId,
+            montoDespues = nuevo.monto,
+        )
 
         return movimientoDao.insert(
             nuevo.copy(descripcion = nuevo.descripcion?.trim()?.ifBlank { null }),
         )
+    }
+
+    private fun validarSaldosProyectados(
+        cuentas: List<Long?>,
+        origenAntes: Long?,
+        destinoAntes: Long?,
+        montoAntes: Double,
+        origenDespues: Long?,
+        destinoDespues: Long?,
+        montoDespues: Double,
+    ) {
+        for (cuentaId in cuentas.filterNotNull().distinct()) {
+            val cuenta = cuentaDao.getById(cuentaId) ?: error(
+                when (cuentaId) {
+                    origenDespues -> "Cuenta origen no encontrada"
+                    destinoDespues -> "Cuenta destino no encontrada"
+                    origenAntes -> "Cuenta origen no encontrada"
+                    else -> "Cuenta destino no encontrada"
+                },
+            )
+            val proyectado = TransferenciaRules.saldoTrasCambio(
+                saldoActual = cuenta.monto,
+                cuentaId = cuentaId,
+                origenAntes = origenAntes,
+                destinoAntes = destinoAntes,
+                montoAntes = montoAntes,
+                origenDespues = origenDespues,
+                destinoDespues = destinoDespues,
+                montoDespues = montoDespues,
+            )
+            validateSaldoNoNegativo(cuenta, proyectado)
+        }
+    }
+
+    private fun idCategoriaTransferencia(): Long {
+        return categoriaDao.getAll().firstOrNull { it.esTransferencia }?.id
+            ?: error("No está la categoría de transferencia")
+    }
+
+    private fun <T> inTransaction(block: () -> T): T {
+        db.beginTransaction()
+        try {
+            return block().also { db.setTransactionSuccessful() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun validateSaldoNoNegativo(cuenta: Cuenta, saldoResultante: Double) {
@@ -277,18 +421,6 @@ class MovimientosRepository(
                     "(saldo actual: ${cuenta.monto})",
             )
         }
-    }
-
-    private fun efectoEnCuenta(
-        cuentaId: Long,
-        origenId: Long?,
-        destinoId: Long?,
-        monto: Double,
-    ): Double {
-        var efecto = 0.0
-        if (origenId == cuentaId) efecto -= monto
-        if (destinoId == cuentaId) efecto += monto
-        return efecto
     }
 
     /**

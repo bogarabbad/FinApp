@@ -8,6 +8,11 @@ data class MovimientoCategoria(
     val descripcion: String? = null,
     /** 1 = entrada, -1 = salida */
     val direccion: Int,
+    /**
+     * Categoría reservada de transferencias entre cuentas.
+     * Su dirección no la convierte en ingreso ni egreso.
+     */
+    val esTransferencia: Boolean = false,
     val creadoEn: String? = null,
     val actualizadoEn: String? = null,
 )

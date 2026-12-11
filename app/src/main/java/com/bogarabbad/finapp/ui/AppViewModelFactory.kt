@@ -13,6 +13,7 @@ import com.bogarabbad.finapp.ui.diario.DiarioViewModel
 import com.bogarabbad.finapp.ui.home.HomeViewModel
 import com.bogarabbad.finapp.ui.movimientos.CategoriasMovimientosViewModel
 import com.bogarabbad.finapp.ui.movimientos.MovimientosViewModel
+import com.bogarabbad.finapp.ui.movimientos.TransferenciasViewModel
 
 class AppViewModelFactory(
     private val cuentasRepository: CuentasRepository,
@@ -34,6 +35,9 @@ class AppViewModelFactory(
             }
             modelClass.isAssignableFrom(MovimientosViewModel::class.java) -> {
                 MovimientosViewModel(movimientosRepository, cuentasRepository) as T
+            }
+            modelClass.isAssignableFrom(TransferenciasViewModel::class.java) -> {
+                TransferenciasViewModel(movimientosRepository, cuentasRepository) as T
             }
             modelClass.isAssignableFrom(CategoriasMovimientosViewModel::class.java) -> {
                 CategoriasMovimientosViewModel(movimientosRepository) as T

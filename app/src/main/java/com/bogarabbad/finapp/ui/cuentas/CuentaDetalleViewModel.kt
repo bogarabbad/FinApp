@@ -12,6 +12,7 @@ import com.bogarabbad.finapp.data.local.model.CuentaMetricasConcepto
 import com.bogarabbad.finapp.data.local.model.CuentaMetricasDia
 import com.bogarabbad.finapp.data.local.model.CuentaSaldo
 import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
+import com.bogarabbad.finapp.data.local.model.GuardarTransferencia
 import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
@@ -97,15 +98,19 @@ data class CuentaDetalleUiState(
             !isSaldoBusy &&
             (ajusteSaldo.replace(',', '.').toDoubleOrNull() != null)
 
+    /** Kardex sin traspasos: no deben inflar ingresos ni egresos. */
+    private val kardexOperativo: List<CuentaKardexLinea>
+        get() = kardex.filter { !it.esTransferencia }
+
     val totalIngresos: Double
-        get() = kardex.sumOf { it.entrada }
+        get() = kardexOperativo.sumOf { it.entrada }
 
     val totalEgresos: Double
-        get() = kardex.sumOf { it.salida }
+        get() = kardexOperativo.sumOf { it.salida }
 
     /** Ingresos y egresos agrupados por día (más reciente primero). */
     val metricasPorDia: List<CuentaMetricasDia>
-        get() = kardex
+        get() = kardexOperativo
             .groupBy { it.fecha?.take(10).orEmpty().ifBlank { "Sin fecha" } }
             .map { (fecha, lineas) ->
                 CuentaMetricasDia(
@@ -118,7 +123,7 @@ data class CuentaDetalleUiState(
 
     /** Gasto (salidas) desglosado por concepto de movimiento. */
     val gastosPorConcepto: List<CuentaMetricasConcepto>
-        get() = kardex
+        get() = kardexOperativo
             .filter { it.salida > 0.0 }
             .groupBy { it.concepto.ifBlank { "Sin concepto" } }
             .map { (concepto, lineas) ->
@@ -132,7 +137,7 @@ data class CuentaDetalleUiState(
 
     /** Ingresos (entradas) desglosados por concepto. */
     val ingresosPorConcepto: List<CuentaMetricasConcepto>
-        get() = kardex
+        get() = kardexOperativo
             .filter { it.entrada > 0.0 }
             .groupBy { it.concepto.ifBlank { "Sin concepto" } }
             .map { (concepto, lineas) ->
@@ -303,6 +308,82 @@ class CuentaDetalleViewModel(
                     it.copy(
                         isSavingMovimiento = false,
                         errorMessage = error.message ?: "No se pudo actualizar el movimiento",
+                    )
+                }
+            }
+        }
+    }
+
+    fun saveTransferencia(datos: GuardarTransferencia) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSavingMovimiento = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                movimientosRepository.guardarTransferencia(datos)
+                val cuenta = cuentasRepository.getCuenta(_uiState.value.cuentaId)
+                    ?: error("No se encontró la cuenta")
+                val kardex = fetchKardex(cuenta.id)
+                val cuentas = cuentasRepository.listCuentas()
+                Triple(cuenta, kardex, cuentas)
+            }.onSuccess { (cuenta, kardex, cuentas) ->
+                _uiState.update {
+                    it.copy(
+                        monto = cuenta.monto,
+                        ajusteSaldo = formatMontoInput(cuenta.monto),
+                        kardex = kardex,
+                        cuentas = cuentas,
+                        editingMovimiento = null,
+                        isSavingMovimiento = false,
+                        dataChanged = true,
+                        successMessage = if (datos.id == null) {
+                            "Transferencia registrada"
+                        } else {
+                            "Transferencia actualizada"
+                        },
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSavingMovimiento = false,
+                        errorMessage = error.message ?: "No se pudo guardar la transferencia",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteTransferencia(id: Long) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSavingMovimiento = true, errorMessage = null, successMessage = null)
+            }
+            runCatching {
+                movimientosRepository.eliminarTransferencia(id)
+                val cuenta = cuentasRepository.getCuenta(_uiState.value.cuentaId)
+                    ?: error("No se encontró la cuenta")
+                val kardex = fetchKardex(cuenta.id)
+                val cuentas = cuentasRepository.listCuentas()
+                Triple(cuenta, kardex, cuentas)
+            }.onSuccess { (cuenta, kardex, cuentas) ->
+                _uiState.update {
+                    it.copy(
+                        monto = cuenta.monto,
+                        ajusteSaldo = formatMontoInput(cuenta.monto),
+                        kardex = kardex,
+                        cuentas = cuentas,
+                        editingMovimiento = null,
+                        isSavingMovimiento = false,
+                        dataChanged = true,
+                        successMessage = "Transferencia eliminada",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSavingMovimiento = false,
+                        errorMessage = error.message ?: "No se pudo eliminar la transferencia",
                     )
                 }
             }

@@ -56,12 +56,12 @@ fun CategoriasMovimientosScreen(
         itemKey = { it.id },
         onRefresh = viewModel::refresh,
         refreshNonce = state.refreshNonce,
-        canSwipeDelete = { !SeedData.isProtectedMovimientoCategoria(it.id) },
+        canSwipeDelete = { !SeedData.isProtectedMovimientoCategoria(it) },
         onSwipeDelete = { pendingDelete = it },
     ) { item ->
         CategoriaMovimientoRow(
             item = item,
-            canDelete = !SeedData.isProtectedMovimientoCategoria(item.id),
+            canDelete = !SeedData.isProtectedMovimientoCategoria(item),
             onClick = { viewModel.startEdit(item) },
             onDelete = { pendingDelete = item },
         )
@@ -102,7 +102,11 @@ private fun CategoriaMovimientoRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val direccionLabel = if (item.direccion == 1) "Entrada" else "Salida"
+    val direccionLabel = when {
+        item.esTransferencia -> "Entre cuentas"
+        item.direccion == 1 -> "Entrada"
+        else -> "Salida"
+    }
 
     val haptic = LocalHapticFeedback.current
     OsnovaPressableCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
@@ -159,6 +163,7 @@ private fun CategoriaMovimientoEditorDialog(
             onValueChange = { clave = it },
             label = { Text("Clave") },
             singleLine = true,
+            enabled = !initial.esTransferencia,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -174,18 +179,26 @@ private fun CategoriaMovimientoEditorDialog(
             label = { Text("Descripción") },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("Dirección", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OsnovaFilterChip(
-                label = "Entrada",
-                selected = direccion == 1,
-                onClick = { direccion = 1 },
+        if (initial.esTransferencia) {
+            Text(
+                text = "Sirve solo para transferencias entre cuentas. No cuenta como ingreso ni egreso.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OsnovaFilterChip(
-                label = "Salida",
-                selected = direccion == -1,
-                onClick = { direccion = -1 },
-            )
+        } else {
+            Text("Dirección", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OsnovaFilterChip(
+                    label = "Entrada",
+                    selected = direccion == 1,
+                    onClick = { direccion = 1 },
+                )
+                OsnovaFilterChip(
+                    label = "Salida",
+                    selected = direccion == -1,
+                    onClick = { direccion = -1 },
+                )
+            }
         }
         OsnovaButton(
             text = "Guardar",

@@ -91,6 +91,30 @@ WHERE NOT EXISTS (
     SELECT 1 FROM MOVIMIENTOS_CATEGORIAS WHERE ID = 2
 );
 
+-- Categoría reservada de transferencias. Sin ID fijo: en dispositivos
+-- con datos el 3 en adelante puede ser una categoría del usuario.
+-- Si alguien ya usó la clave, se libera y se conserva su fila.
+UPDATE MOVIMIENTOS_CATEGORIAS
+SET
+    CLAVE = 'TRANSFERENCIA_USR_' || ID,
+    ACTUALIZADO_EN = datetime('now'),
+    SINCRONIZADO = 0
+WHERE USUARIO_ID = 0
+  AND UPPER(CLAVE) = 'TRANSFERENCIA'
+  AND ES_TRANSFERENCIA = 0;
+
+INSERT INTO MOVIMIENTOS_CATEGORIAS (
+    USUARIO_ID, CLAVE, NOMBRE, DESCRIPCION, DIRECCION, ES_TRANSFERENCIA,
+    CREADO_EN, ACTUALIZADO_EN
+)
+SELECT
+    0, 'TRANSFERENCIA', 'Transferencia',
+    'Traspaso entre cuentas. No es ingreso ni egreso.',
+    -1, 1, datetime('now'), datetime('now')
+WHERE NOT EXISTS (
+    SELECT 1 FROM MOVIMIENTOS_CATEGORIAS WHERE ES_TRANSFERENCIA = 1
+);
+
 -- Estatus de saldos en proceso / apartados.
 UPDATE CUENTAS_SALDOS_ESTATUS
 SET

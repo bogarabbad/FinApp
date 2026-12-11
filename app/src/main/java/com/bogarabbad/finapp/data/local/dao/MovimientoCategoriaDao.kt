@@ -15,7 +15,8 @@ class MovimientoCategoriaDao(
     fun getAll(usuarioId: Long = LocalUsuario.ID): List<MovimientoCategoria> {
         db.rawQuery(
             """
-            SELECT ID, USUARIO_ID, CLAVE, NOMBRE, DESCRIPCION, DIRECCION, CREADO_EN, ACTUALIZADO_EN
+            SELECT ID, USUARIO_ID, CLAVE, NOMBRE, DESCRIPCION, DIRECCION,
+                ES_TRANSFERENCIA, CREADO_EN, ACTUALIZADO_EN
             FROM MOVIMIENTOS_CATEGORIAS
             WHERE USUARIO_ID = ?
             ORDER BY DIRECCION DESC, CLAVE COLLATE NOCASE
@@ -73,6 +74,7 @@ class MovimientoCategoriaDao(
             nombre = getString(getColumnIndexOrThrow("NOMBRE")),
             descripcion = getStringOrNull("DESCRIPCION"),
             direccion = getInt(getColumnIndexOrThrow("DIRECCION")),
+            esTransferencia = getInt(getColumnIndexOrThrow("ES_TRANSFERENCIA")) == 1,
             creadoEn = getStringOrNull("CREADO_EN"),
             actualizadoEn = getStringOrNull("ACTUALIZADO_EN"),
         )
