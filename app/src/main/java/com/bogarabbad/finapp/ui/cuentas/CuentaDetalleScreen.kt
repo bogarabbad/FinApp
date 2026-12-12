@@ -73,10 +73,6 @@ import com.bogarabbad.finapp.ui.components.OsnovaShimmerList
 import com.bogarabbad.finapp.ui.components.OsnovaTabRow
 import com.bogarabbad.finapp.ui.movimientos.MovimientoEditorSheet
 import com.bogarabbad.finapp.ui.movimientos.TransferenciaEditorSheet
-import com.bogarabbad.finapp.ui.movimientos.MovimientosResumenPanel
-import com.bogarabbad.finapp.ui.movimientos.ResumenDireccion
-import com.bogarabbad.finapp.ui.movimientos.rangoMovimientos
-import com.bogarabbad.finapp.ui.movimientos.toResumen
 import com.bogarabbad.finapp.ui.theme.OsnovaType
 import java.text.NumberFormat
 import java.util.Locale
@@ -94,6 +90,7 @@ fun CuentaDetalleScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onDataChanged: () -> Unit = {},
+    onOpenDashboard: (cuentaId: Long, fechaDesde: String, fechaHasta: String) -> Unit = { _, _, _ -> },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currency = remember {
@@ -207,6 +204,13 @@ fun CuentaDetalleScreen(
                                     currency = currency,
                                     viewModel = viewModel,
                                     onEditMovimiento = viewModel::startEditMovimiento,
+                                    onOpenDashboard = {
+                                        onOpenDashboard(
+                                            state.cuentaId,
+                                            state.kardexFechaDesde,
+                                            state.kardexFechaHasta,
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -798,6 +802,7 @@ private fun MovimientosTabContent(
     currency: NumberFormat,
     viewModel: CuentaDetalleViewModel,
     onEditMovimiento: (Long) -> Unit,
+    onOpenDashboard: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -815,9 +820,16 @@ private fun MovimientosTabContent(
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = "Rango del resumen y kardex.",
+                text = "Kardex de la cuenta. El dashboard abre las gráficas.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            OsnovaButton(
+                text = "Dashboard",
+                onClick = onOpenDashboard,
+                style = OsnovaButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(4.dp))
             KardexDateFilters(
@@ -829,46 +841,6 @@ private fun MovimientosTabContent(
             )
         }
 
-        item(key = "resumen-cuenta") {
-            MovimientosResumenPanel(
-                resumen = state.kardex.toResumen(
-                    fechaDesde = state.kardexFechaDesde,
-                    fechaHasta = state.kardexFechaHasta,
-                    periodo = state.resumenPeriodo,
-                    direccion = state.resumenDireccion,
-                    categoria = state.resumenCategoria,
-                    bucket = state.resumenBucket,
-                    direccionCategoria = state.resumenCategoriaDireccion,
-                ),
-                rango = rangoMovimientos(state.kardexFechaDesde, state.kardexFechaHasta),
-                currency = currency,
-                periodo = state.resumenPeriodo,
-                direccion = state.resumenDireccion,
-                categoriaDireccion = state.resumenCategoriaDireccion,
-                categoriaGrafica = state.resumenCategoriaGrafica,
-                categoriaSeleccionada = state.resumenCategoria,
-                bucketSeleccionado = state.resumenBucket,
-                onPeriodoChange = viewModel::setResumenPeriodo,
-                onDireccionChange = viewModel::setResumenDireccion,
-                onCategoriaDireccionChange = viewModel::setResumenCategoriaDireccion,
-                onCategoriaGraficaChange = viewModel::setResumenCategoriaGrafica,
-                onCategoriaClick = { categoria ->
-                    viewModel.toggleResumenCategoria(
-                        nombre = categoria.nombre,
-                        direccion = categoria.direccion,
-                    )
-                },
-                onClearCategoria = viewModel::clearResumenCategoria,
-                onBucketClick = { bucket ->
-                    viewModel.toggleResumenBucket(
-                        clave = bucket.fecha,
-                        etiqueta = bucket.etiqueta,
-                    )
-                },
-                onClearBucket = viewModel::clearResumenBucket,
-            )
-        }
-
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -876,36 +848,22 @@ private fun MovimientosTabContent(
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = when {
-                    state.resumenBucket != null && state.resumenCategoria != null ->
-                        "Filtrado por periodo y categoría."
-                    state.resumenBucket != null ->
-                        "Filtrado por periodo."
-                    state.resumenCategoria != null ->
-                        "Filtrado por categoría."
-                    state.resumenDireccion != ResumenDireccion.TODAS ->
-                        "Filtrado por dirección."
-                    else -> "Entradas, salidas y saldo."
-                },
+                text = "Entradas, salidas y saldo.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (state.kardexFiltrado.isEmpty()) {
+        if (state.kardex.isEmpty()) {
             item {
                 Text(
-                    text = if (state.kardex.isEmpty()) {
-                        "Sin movimientos en el rango seleccionado."
-                    } else {
-                        "Ningún movimiento coincide con el filtro actual."
-                    },
+                    text = "Sin movimientos en el rango seleccionado.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
             items(
-                items = state.kardexFiltrado.asReversed(),
+                items = state.kardex.asReversed(),
                 key = { "kardex-${it.movimientoId}" },
             ) { linea ->
                 KardexRow(

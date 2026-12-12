@@ -6,7 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Delete
@@ -14,9 +17,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +38,12 @@ import com.bogarabbad.finapp.ui.components.OsnovaAmount
 import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
 import com.bogarabbad.finapp.ui.components.amountToneForSaldo
 import com.bogarabbad.finapp.ui.components.osnovaPress
+import com.bogarabbad.finapp.ui.theme.AzulOsnova
+import com.bogarabbad.finapp.ui.theme.Coral
+import com.bogarabbad.finapp.ui.theme.Grafito
+import com.bogarabbad.finapp.ui.theme.LimaSenal
+import com.bogarabbad.finapp.ui.theme.Niebla
+import com.bogarabbad.finapp.ui.theme.OsnovaType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import java.text.NumberFormat
 import java.util.Locale
@@ -49,6 +60,10 @@ fun CuentasScreen(
         NumberFormat.getCurrencyInstance(Locale("es", "MX"))
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
+    }
+
     val detalleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -57,32 +72,44 @@ fun CuentasScreen(
         }
     }
 
-    CrudListScaffold(
-        items = state.items,
-        isLoading = state.isLoading,
-        errorMessage = state.errorMessage,
-        onClearError = viewModel::clearError,
-        onAddClick = {
-            detalleLauncher.launch(CuentaDetalleActivity.intent(context))
-        },
-        emptyTitle = "Sin cuentas",
-        emptyMessage = "Agrega la primera para llevar su saldo.",
-        emptyIcon = Icons.Outlined.AccountBalanceWallet,
-        itemKey = { it.id },
-        onRefresh = viewModel::refresh,
-        refreshNonce = state.refreshNonce,
-        canSwipeDelete = { !SeedData.isProtectedCuenta(it.id) },
-        onSwipeDelete = { pendingDelete = it },
-    ) { item ->
-        CuentaRow(
-            item = item,
-            montoLabel = currency.format(item.monto),
-            canDelete = !SeedData.isProtectedCuenta(item.id),
-            onClick = {
-                detalleLauncher.launch(CuentaDetalleActivity.intent(context, item.id))
+    val mostrarSaldo = !(state.isLoading && state.items.isEmpty())
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (mostrarSaldo) {
+            SaldoNetoCuentas(
+                saldoLabel = currency.format(state.saldoNeto),
+                saldo = state.saldoNeto,
+                cuentas = state.items.size,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        CrudListScaffold(
+            modifier = Modifier.weight(1f),
+            items = state.items,
+            isLoading = state.isLoading,
+            errorMessage = state.errorMessage,
+            onClearError = viewModel::clearError,
+            onAddClick = {
+                detalleLauncher.launch(CuentaDetalleActivity.intent(context))
             },
-            onDelete = { pendingDelete = item },
-        )
+            emptyTitle = "Sin cuentas",
+            emptyMessage = "Agrega la primera para llevar su saldo.",
+            emptyIcon = Icons.Outlined.AccountBalanceWallet,
+            itemKey = { it.id },
+            onRefresh = viewModel::refresh,
+            refreshNonce = state.refreshNonce,
+            canSwipeDelete = { !SeedData.isProtectedCuenta(it.id) },
+            onSwipeDelete = { pendingDelete = it },
+        ) { item ->
+            CuentaRow(
+                item = item,
+                montoLabel = currency.format(item.monto),
+                canDelete = !SeedData.isProtectedCuenta(item.id),
+                onClick = {
+                    detalleLauncher.launch(CuentaDetalleActivity.intent(context, item.id))
+                },
+                onDelete = { pendingDelete = item },
+            )
+        }
     }
 
     pendingDelete?.let { item ->
@@ -102,6 +129,55 @@ fun CuentasScreen(
                 TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") }
             },
         )
+    }
+}
+
+@Composable
+private fun SaldoNetoCuentas(
+    saldoLabel: String,
+    saldo: Double,
+    cuentas: Int,
+    modifier: Modifier = Modifier,
+) {
+    val detalle = when (cuentas) {
+        1 -> "1 cuenta"
+        else -> "$cuentas cuentas"
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Grafito,
+        contentColor = Niebla,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Saldo neto",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AzulOsnova,
+                )
+                Text(
+                    text = detalle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Niebla,
+                )
+            }
+            Text(
+                text = saldoLabel,
+                style = OsnovaType.figure,
+                color = when {
+                    saldo < 0.0 -> Coral
+                    saldo > 0.0 -> LimaSenal
+                    else -> Niebla
+                },
+            )
+        }
     }
 }
 

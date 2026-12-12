@@ -18,12 +18,6 @@ import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
-import com.bogarabbad.finapp.ui.movimientos.ResumenBucketFiltro
-import com.bogarabbad.finapp.ui.movimientos.ResumenCategoriaFiltro
-import com.bogarabbad.finapp.ui.movimientos.ResumenCategoriaGrafica
-import com.bogarabbad.finapp.ui.movimientos.ResumenDireccion
-import com.bogarabbad.finapp.ui.movimientos.ResumenPeriodo
-import com.bogarabbad.finapp.ui.movimientos.filtrarKardex
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -51,13 +45,6 @@ data class CuentaDetalleUiState(
     val kardex: List<CuentaKardexLinea> = emptyList(),
     val kardexFechaDesde: String = "",
     val kardexFechaHasta: String = "",
-    val resumenPeriodo: ResumenPeriodo = ResumenPeriodo.DIA,
-    val resumenDireccion: ResumenDireccion = ResumenDireccion.TODAS,
-    /** Solo ENTRADA o SALIDA para la gráfica de categorías. */
-    val resumenCategoriaDireccion: ResumenDireccion = ResumenDireccion.SALIDA,
-    val resumenCategoriaGrafica: ResumenCategoriaGrafica = ResumenCategoriaGrafica.BARRAS,
-    val resumenCategoria: ResumenCategoriaFiltro? = null,
-    val resumenBucket: ResumenBucketFiltro? = null,
     val editingSaldo: CuentaSaldo? = null,
     val showSaldoEditor: Boolean = false,
     val editingMovimiento: Movimiento? = null,
@@ -73,13 +60,6 @@ data class CuentaDetalleUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
 ) {
-    val kardexFiltrado: List<CuentaKardexLinea>
-        get() = kardex.filtrarKardex(
-            direccion = resumenDireccion,
-            categoria = resumenCategoria,
-            periodo = resumenPeriodo,
-            bucket = resumenBucket,
-        )
     val isNew: Boolean get() = cuentaId == 0L
 
     val canSave: Boolean
@@ -183,79 +163,9 @@ class CuentaDetalleViewModel(
             it.copy(
                 kardexFechaDesde = defaultKardexDesde(),
                 kardexFechaHasta = defaultKardexHasta(),
-                resumenCategoria = null,
-                resumenBucket = null,
             )
         }
         reloadKardex()
-    }
-
-    fun setResumenPeriodo(value: ResumenPeriodo) {
-        _uiState.update {
-            it.copy(
-                resumenPeriodo = value,
-                resumenBucket = null,
-            )
-        }
-    }
-
-    fun setResumenDireccion(value: ResumenDireccion) {
-        _uiState.update { it.copy(resumenDireccion = value) }
-    }
-
-    fun setResumenCategoriaDireccion(value: ResumenDireccion) {
-        val segura = when (value) {
-            ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
-            ResumenDireccion.SALIDA, ResumenDireccion.TODAS -> ResumenDireccion.SALIDA
-        }
-        _uiState.update { state ->
-            val categoria = state.resumenCategoria?.takeIf {
-                (segura == ResumenDireccion.ENTRADA && it.direccion == 1) ||
-                    (segura == ResumenDireccion.SALIDA && it.direccion == -1)
-            }
-            state.copy(
-                resumenCategoriaDireccion = segura,
-                resumenCategoria = categoria,
-            )
-        }
-    }
-
-    fun setResumenCategoriaGrafica(value: ResumenCategoriaGrafica) {
-        _uiState.update { it.copy(resumenCategoriaGrafica = value) }
-    }
-
-    fun toggleResumenCategoria(nombre: String, direccion: Int) {
-        _uiState.update { state ->
-            val actual = state.resumenCategoria
-            val siguiente = if (
-                actual?.nombre == nombre && actual.direccion == direccion
-            ) {
-                null
-            } else {
-                ResumenCategoriaFiltro(nombre = nombre, direccion = direccion)
-            }
-            state.copy(resumenCategoria = siguiente)
-        }
-    }
-
-    fun clearResumenCategoria() {
-        _uiState.update { it.copy(resumenCategoria = null) }
-    }
-
-    fun toggleResumenBucket(clave: String, etiqueta: String) {
-        _uiState.update { state ->
-            val actual = state.resumenBucket
-            val siguiente = if (actual?.clave == clave) {
-                null
-            } else {
-                ResumenBucketFiltro(clave = clave, etiqueta = etiqueta)
-            }
-            state.copy(resumenBucket = siguiente)
-        }
-    }
-
-    fun clearResumenBucket() {
-        _uiState.update { it.copy(resumenBucket = null) }
     }
 
     fun startEditMovimiento(movimientoId: Long) {

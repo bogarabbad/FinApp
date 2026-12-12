@@ -14,6 +14,7 @@ import com.bogarabbad.finapp.FinApp
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
 import com.bogarabbad.finapp.data.settings.UiMode
+import com.bogarabbad.finapp.ui.movimientos.MovimientosDashboardActivity
 import com.bogarabbad.finapp.ui.theme.FinAppTheme
 
 class CuentaDetalleActivity : ComponentActivity() {
@@ -42,6 +43,16 @@ class CuentaDetalleActivity : ComponentActivity() {
                     },
                     onDataChanged = {
                         setResult(Activity.RESULT_OK)
+                    },
+                    onOpenDashboard = { id, desde, hasta ->
+                        startActivity(
+                            MovimientosDashboardActivity.intent(
+                                context = this,
+                                cuentaId = id,
+                                fechaDesde = desde,
+                                fechaHasta = hasta,
+                            ),
+                        )
                     },
                 )
             }

@@ -15,7 +15,9 @@ data class CuentasUiState(
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
     val refreshNonce: Int = 0,
-)
+) {
+    val saldoNeto: Double get() = items.sumOf { it.monto }
+}
 
 class CuentasViewModel(
     private val repository: CuentasRepository,

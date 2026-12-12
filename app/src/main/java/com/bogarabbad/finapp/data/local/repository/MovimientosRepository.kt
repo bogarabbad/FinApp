@@ -116,6 +116,25 @@ class MovimientosRepository(
             )
         }
 
+    /** Kardex de varias cuentas, en el mismo rango. Cada movimiento no-traspaso aparece una vez. */
+    suspend fun listKardexCuentas(
+        cuentaIds: List<Long>,
+        fechaDesde: String? = null,
+        fechaHasta: String? = null,
+    ): List<CuentaKardexLinea> = withContext(Dispatchers.IO) {
+        if (cuentaIds.isEmpty()) {
+            emptyList()
+        } else {
+            cuentaIds.flatMap { cuentaId ->
+                movimientoDao.listKardex(
+                    cuentaId = cuentaId,
+                    fechaDesde = fechaDesde,
+                    fechaHasta = fechaHasta,
+                )
+            }
+        }
+    }
+
     suspend fun getMovimiento(id: Long): Movimiento? = withContext(Dispatchers.IO) {
         movimientoDao.getById(id)
     }
