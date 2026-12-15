@@ -534,7 +534,7 @@ private fun CuentaDetalleForm(
     val selectedLabel = state.categorias
         .firstOrNull { it.id == state.categoriaId }
         ?.clave
-        ?: "Sin categoría"
+        ?: "Sin tipo"
     val ajusteObjetivo = state.ajusteSaldo.replace(',', '.').toDoubleOrNull()
     val ajusteDiferencia = ajusteObjetivo?.let { it - state.monto }
 
@@ -640,7 +640,7 @@ private fun CuentaDetalleForm(
                 value = selectedLabel,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Categoría") },
+                label = { Text("Tipo de cuenta") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                 modifier = Modifier
                     .menuAnchor(MenuAnchorType.PrimaryNotEditable)
@@ -651,7 +651,7 @@ private fun CuentaDetalleForm(
                 onDismissRequest = { expanded = false },
             ) {
                 DropdownMenuItem(
-                    text = { Text("Sin categoría") },
+                    text = { Text("Sin tipo") },
                     onClick = {
                         onCategoriaChange(null)
                         expanded = false

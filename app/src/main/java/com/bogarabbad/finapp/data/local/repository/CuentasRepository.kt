@@ -46,7 +46,7 @@ class CuentasRepository(
 
     suspend fun deleteCategoria(id: Long) = withContext(Dispatchers.IO) {
         require(!SeedData.isProtectedCategoria(id)) {
-            "La categoría seed del sistema no se puede eliminar"
+            "El tipo de cuenta del sistema no se puede eliminar"
         }
         categoriaDao.delete(id)
     }

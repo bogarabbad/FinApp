@@ -19,7 +19,7 @@ import com.bogarabbad.finapp.ui.components.OsnovaTabRow
 
 private enum class CuentasTab(val label: String) {
     Cuentas("Cuentas"),
-    Categorias("Categorías"),
+    Categorias("Tipos"),
     Apartados("Apartados"),
 }
 

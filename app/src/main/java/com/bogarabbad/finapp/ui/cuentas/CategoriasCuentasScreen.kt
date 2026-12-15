@@ -45,8 +45,8 @@ fun CategoriasCuentasScreen(
         errorMessage = state.errorMessage,
         onClearError = viewModel::clearError,
         onAddClick = viewModel::startCreate,
-        emptyTitle = "Sin categorías",
-        emptyMessage = "Agrega la primera para clasificar cuentas.",
+        emptyTitle = "Sin tipos de cuenta",
+        emptyMessage = "Agrupan las cuentas entre sí.",
         itemKey = { it.id },
         onRefresh = viewModel::refresh,
         refreshNonce = state.refreshNonce,
@@ -72,7 +72,7 @@ fun CategoriasCuentasScreen(
     pendingDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Eliminar categoría") },
+            title = { Text("Eliminar tipo de cuenta") },
             text = { Text("¿Eliminar \"${item.clave}\"?") },
             confirmButton = {
                 TextButton(
@@ -135,7 +135,7 @@ private fun CategoriaEditorDialog(
     var descripcion by remember(initial.id) { mutableStateOf(initial.descripcion.orEmpty()) }
 
     OsnovaFormSheet(
-        title = if (initial.id == 0L) "Nueva categoría" else "Editar categoría",
+        title = if (initial.id == 0L) "Nuevo tipo de cuenta" else "Editar tipo de cuenta",
         onDismiss = onDismiss,
     ) {
         OutlinedTextField(
