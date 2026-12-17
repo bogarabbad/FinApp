@@ -13,6 +13,8 @@ data class MovimientoCategoria(
      * Su dirección no la convierte en ingreso ni egreso.
      */
     val esTransferencia: Boolean = false,
+    /** Color fijo en gráficas (`#RRGGBB`). */
+    val color: String = "#5B8FA8",
     val creadoEn: String? = null,
     val actualizadoEn: String? = null,
 )

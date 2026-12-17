@@ -43,6 +43,11 @@ data class MovimientosResumen(
     val movimientos: Int,
     val porPeriodo: List<MovimientoDia>,
     val porCategoria: List<MovimientoCategoriaTotal>,
+    /**
+     * Movimientos del listado inferior: mismos filtros que los totales
+     * (categoría y/o día-periodo seleccionados + dirección).
+     */
+    val lineasCategoria: List<CuentaKardexLinea> = emptyList(),
 ) {
     val neto: Double get() = entradas - salidas
 }
@@ -79,16 +84,25 @@ fun List<CuentaKardexLinea>.toResumen(
     bucket: ResumenBucketFiltro? = null,
     /** Solo ENTRADA o SALIDA: la gráfica de categorías no mezcla direcciones. */
     direccionCategoria: ResumenDireccion = ResumenDireccion.SALIDA,
+    /**
+     * Categorías omitidas de totales y gráficas (p. ej. transferencias).
+     * No afecta el kardex listado fuera del dashboard.
+     */
+    categoriasExcluidasIds: Set<Long> = emptySet(),
 ): MovimientosResumen {
-    val filtrado = filtrarKardex(
+    val medibles = if (categoriasExcluidasIds.isEmpty()) {
+        this
+    } else {
+        filter { it.categoriaId !in categoriasExcluidasIds }
+    }
+    val filtrado = medibles.filtrarKardex(
         direccion = direccion,
         categoria = categoria,
         periodo = periodo,
         bucket = bucket,
     )
     // La gráfica de periodo conserva todos los buckets para poder cambiar el filtro.
-    // Las transferencias sí entran: en una cuenta son salida o entrada real.
-    val lineasPeriodo = filtrarKardex(
+    val lineasPeriodo = medibles.filtrarKardex(
         direccion = direccion,
         categoria = categoria,
         periodo = periodo,
@@ -96,10 +110,11 @@ fun List<CuentaKardexLinea>.toResumen(
     )
     val dirCategoria = when (direccionCategoria) {
         ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
-        ResumenDireccion.SALIDA, ResumenDireccion.TODAS -> ResumenDireccion.SALIDA
+        ResumenDireccion.SALIDA -> ResumenDireccion.SALIDA
+        ResumenDireccion.TODAS -> ResumenDireccion.TODAS
     }
-    // Categorías: una sola dirección + el bucket de periodo elegido.
-    val categoriasBase = filtrarKardex(
+    // Categorías: dirección del bloque (o ambas en absoluto) + bucket.
+    val categoriasBase = medibles.filtrarKardex(
         direccion = dirCategoria,
         categoria = null,
         periodo = periodo,
@@ -112,34 +127,88 @@ fun List<CuentaKardexLinea>.toResumen(
         periodo = periodo,
         direccion = direccion,
     )
-    val porCategoria = categoriasBase
-        .groupBy { it.concepto.ifBlank { "Sin concepto" } }
-        .mapNotNull { (concepto, lineas) ->
-            val monto = when (dirCategoria) {
-                ResumenDireccion.ENTRADA -> lineas.sumOf { it.entrada }
-                else -> lineas.sumOf { it.salida }
-            }
-            if (monto <= 0.0) {
-                null
-            } else {
-                MovimientoCategoriaTotal(
-                    nombre = concepto,
-                    direccion = if (dirCategoria == ResumenDireccion.ENTRADA) 1 else -1,
-                    monto = monto,
-                    movimientos = when (dirCategoria) {
-                        ResumenDireccion.ENTRADA -> lineas.count { it.entrada > 0.0 }
-                        else -> lineas.count { it.salida > 0.0 }
-                    },
-                )
-            }
+    val porCategoria = when (dirCategoria) {
+        ResumenDireccion.TODAS -> {
+            categoriasBase
+                .flatMap { linea ->
+                    buildList {
+                        if (linea.entrada > 0.0) {
+                            add(
+                                Triple(
+                                    linea.concepto.ifBlank { "Sin concepto" },
+                                    1,
+                                    linea.entrada,
+                                ),
+                            )
+                        }
+                        if (linea.salida > 0.0) {
+                            add(
+                                Triple(
+                                    linea.concepto.ifBlank { "Sin concepto" },
+                                    -1,
+                                    linea.salida,
+                                ),
+                            )
+                        }
+                    }
+                }
+                .groupBy { it.first to it.second }
+                .map { (clave, partes) ->
+                    MovimientoCategoriaTotal(
+                        nombre = clave.first,
+                        direccion = clave.second,
+                        monto = partes.sumOf { it.third },
+                        movimientos = partes.size,
+                    )
+                }
+                .filter { it.monto > 0.0 }
+                .sortedByDescending { it.monto }
         }
-        .sortedByDescending { it.monto }
+        ResumenDireccion.ENTRADA, ResumenDireccion.SALIDA -> {
+            categoriasBase
+                .groupBy { it.concepto.ifBlank { "Sin concepto" } }
+                .mapNotNull { (concepto, lineas) ->
+                    val monto = when (dirCategoria) {
+                        ResumenDireccion.ENTRADA -> lineas.sumOf { it.entrada }
+                        else -> lineas.sumOf { it.salida }
+                    }
+                    if (monto <= 0.0) {
+                        null
+                    } else {
+                        MovimientoCategoriaTotal(
+                            nombre = concepto,
+                            direccion = if (dirCategoria == ResumenDireccion.ENTRADA) 1 else -1,
+                            monto = monto,
+                            movimientos = when (dirCategoria) {
+                                ResumenDireccion.ENTRADA -> lineas.count { it.entrada > 0.0 }
+                                else -> lineas.count { it.salida > 0.0 }
+                            },
+                        )
+                    }
+                }
+                .sortedByDescending { it.monto }
+        }
+    }
+    val direccionListado = when {
+        categoria != null -> {
+            if (categoria.direccion == 1) ResumenDireccion.ENTRADA else ResumenDireccion.SALIDA
+        }
+        dirCategoria == ResumenDireccion.TODAS -> ResumenDireccion.TODAS
+        else -> direccion
+    }
+    val lineasListado = medibles.filtrarKardex(
+        direccion = direccionListado,
+        categoria = categoria,
+        periodo = periodo,
+        bucket = bucket,
+    ).sortedByDescending { it.fecha.orEmpty() }
     return MovimientosResumen(
         entradas = filtrado.sumOf { it.entrada },
         salidas = filtrado.sumOf { it.salida },
         movimientos = filtrado.map { it.movimientoId }.distinct().size,
         porPeriodo = porPeriodo,
         porCategoria = porCategoria,
+        lineasCategoria = lineasListado,
     )
 }
 

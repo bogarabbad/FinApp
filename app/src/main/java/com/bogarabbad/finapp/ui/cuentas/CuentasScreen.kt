@@ -76,8 +76,11 @@ fun CuentasScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         if (mostrarSaldo) {
             SaldoNetoCuentas(
-                saldoLabel = currency.format(state.saldoNeto),
-                saldo = state.saldoNeto,
+                disponibleLabel = currency.format(state.saldoDisponible),
+                disponible = state.saldoDisponible,
+                disponibles = state.cuentasDisponibles,
+                netoLabel = currency.format(state.saldoNeto),
+                neto = state.saldoNeto,
                 cuentas = state.items.size,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -134,14 +137,21 @@ fun CuentasScreen(
 
 @Composable
 private fun SaldoNetoCuentas(
-    saldoLabel: String,
-    saldo: Double,
+    disponibleLabel: String,
+    disponible: Double,
+    disponibles: Int,
+    netoLabel: String,
+    neto: Double,
     cuentas: Int,
     modifier: Modifier = Modifier,
 ) {
-    val detalle = when (cuentas) {
-        1 -> "1 cuenta"
-        else -> "$cuentas cuentas"
+    val detalleDisponible = when (disponibles) {
+        1 -> "1 cuenta disponible"
+        else -> "$disponibles cuentas disponibles"
+    }
+    val detalleNeto = when (cuentas) {
+        1 -> "Contable · 1 cuenta"
+        else -> "Contable · $cuentas cuentas"
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -149,34 +159,59 @@ private fun SaldoNetoCuentas(
         color = Grafito,
         contentColor = Niebla,
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Saldo disponible",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AzulOsnova,
+                    )
+                    Text(
+                        text = detalleDisponible,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Niebla,
+                    )
+                }
                 Text(
-                    text = "Saldo neto",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AzulOsnova,
+                    text = disponibleLabel,
+                    style = OsnovaType.figure,
+                    color = when {
+                        disponible < 0.0 -> Coral
+                        disponible > 0.0 -> LimaSenal
+                        else -> Niebla
+                    },
                 )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = detalle,
+                    text = detalleNeto,
                     style = MaterialTheme.typography.labelSmall,
                     color = Niebla,
                 )
+                Text(
+                    text = netoLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = when {
+                        neto < 0.0 -> Coral
+                        neto > 0.0 -> LimaSenal
+                        else -> Niebla
+                    },
+                )
             }
-            Text(
-                text = saldoLabel,
-                style = OsnovaType.figure,
-                color = when {
-                    saldo < 0.0 -> Coral
-                    saldo > 0.0 -> LimaSenal
-                    else -> Niebla
-                },
-            )
         }
     }
 }
@@ -197,7 +232,11 @@ private fun CuentaRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = if (item.esPrincipal) "${item.nombre} · Principal" else item.nombre,
+                    text = buildString {
+                        append(item.nombre)
+                        if (item.esPrincipal) append(" · Principal")
+                        if (item.esSaldoDisponible) append(" · Disponible")
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                 )

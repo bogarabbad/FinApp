@@ -18,7 +18,7 @@ class CuentaDao(
             SELECT
                 c.ID, c.USUARIO_ID, c.CLAVE, c.NOMBRE, c.DESCRIPCION,
                 c.CATEGORIA, c.MONTO, c.ES_PRINCIPAL, c.PERMITE_NEGATIVOS,
-                c.CREADO_EN, c.ACTUALIZADO_EN,
+                c.ES_SALDO_DISPONIBLE, c.CREADO_EN, c.ACTUALIZADO_EN,
                 cat.CLAVE AS CATEGORIA_CLAVE
             FROM CUENTAS c
             LEFT JOIN CATEGORIAS_CUENTAS cat ON cat.ID = c.CATEGORIA
@@ -39,7 +39,7 @@ class CuentaDao(
             SELECT
                 c.ID, c.USUARIO_ID, c.CLAVE, c.NOMBRE, c.DESCRIPCION,
                 c.CATEGORIA, c.MONTO, c.ES_PRINCIPAL, c.PERMITE_NEGATIVOS,
-                c.CREADO_EN, c.ACTUALIZADO_EN,
+                c.ES_SALDO_DISPONIBLE, c.CREADO_EN, c.ACTUALIZADO_EN,
                 cat.CLAVE AS CATEGORIA_CLAVE
             FROM CUENTAS c
             LEFT JOIN CATEGORIAS_CUENTAS cat ON cat.ID = c.CATEGORIA
@@ -58,7 +58,7 @@ class CuentaDao(
             SELECT
                 c.ID, c.USUARIO_ID, c.CLAVE, c.NOMBRE, c.DESCRIPCION,
                 c.CATEGORIA, c.MONTO, c.ES_PRINCIPAL, c.PERMITE_NEGATIVOS,
-                c.CREADO_EN, c.ACTUALIZADO_EN,
+                c.ES_SALDO_DISPONIBLE, c.CREADO_EN, c.ACTUALIZADO_EN,
                 cat.CLAVE AS CATEGORIA_CLAVE
             FROM CUENTAS c
             LEFT JOIN CATEGORIAS_CUENTAS cat ON cat.ID = c.CATEGORIA
@@ -94,6 +94,7 @@ class CuentaDao(
             put("MONTO", cuenta.monto)
             put("ES_PRINCIPAL", if (cuenta.esPrincipal) 1 else 0)
             put("PERMITE_NEGATIVOS", if (cuenta.permiteNegativos) 1 else 0)
+            put("ES_SALDO_DISPONIBLE", if (cuenta.esSaldoDisponible) 1 else 0)
             put("CREADO_EN", now())
             put("ACTUALIZADO_EN", now())
         }
@@ -108,6 +109,7 @@ class CuentaDao(
             if (cuenta.categoriaId != null) put("CATEGORIA", cuenta.categoriaId) else putNull("CATEGORIA")
             put("ES_PRINCIPAL", if (cuenta.esPrincipal) 1 else 0)
             put("PERMITE_NEGATIVOS", if (cuenta.permiteNegativos) 1 else 0)
+            put("ES_SALDO_DISPONIBLE", if (cuenta.esSaldoDisponible) 1 else 0)
             put("ACTUALIZADO_EN", now())
         }
         return db.update(
@@ -139,6 +141,7 @@ class CuentaDao(
             monto = getDouble(getColumnIndexOrThrow("MONTO")),
             esPrincipal = getInt(getColumnIndexOrThrow("ES_PRINCIPAL")) == 1,
             permiteNegativos = getInt(getColumnIndexOrThrow("PERMITE_NEGATIVOS")) == 1,
+            esSaldoDisponible = getInt(getColumnIndexOrThrow("ES_SALDO_DISPONIBLE")) == 1,
             creadoEn = getStringOrNull("CREADO_EN"),
             actualizadoEn = getStringOrNull("ACTUALIZADO_EN"),
         )

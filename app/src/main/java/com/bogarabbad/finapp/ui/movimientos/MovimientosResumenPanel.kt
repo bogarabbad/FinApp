@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +37,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
+import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.OsnovaAmount
+import com.bogarabbad.finapp.ui.components.OsnovaAmountTone
 import com.bogarabbad.finapp.ui.components.OsnovaButton
 import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
 import com.bogarabbad.finapp.ui.components.OsnovaCard
@@ -44,32 +48,15 @@ import com.bogarabbad.finapp.ui.components.OsnovaFilterChip
 import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
 import com.bogarabbad.finapp.ui.components.amountTone
 import com.bogarabbad.finapp.ui.components.osnovaPress
-import com.bogarabbad.finapp.ui.theme.Acero
-import com.bogarabbad.finapp.ui.theme.Ambar
 import com.bogarabbad.finapp.ui.theme.AzulOsnova
-import com.bogarabbad.finapp.ui.theme.AzulOsnovaProfundo
 import com.bogarabbad.finapp.ui.theme.Coral
 import com.bogarabbad.finapp.ui.theme.Grafito
 import com.bogarabbad.finapp.ui.theme.LimaSenal
 import com.bogarabbad.finapp.ui.theme.Niebla
 import com.bogarabbad.finapp.ui.theme.OsnovaType
-import com.bogarabbad.finapp.ui.theme.Pizarra
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.max
-
-private val ColoresPastel = listOf(
-    AzulOsnova,
-    AzulOsnovaProfundo,
-    Ambar,
-    Coral,
-    LimaSenal,
-    Acero,
-    Pizarra,
-    Color(0xFF5B8FA8),
-    Color(0xFF8F6BB3),
-    Color(0xFF3D9B8F),
-)
 
 @Composable
 internal fun MovimientosResumenPanel(
@@ -82,6 +69,8 @@ internal fun MovimientosResumenPanel(
     categoriaGrafica: ResumenCategoriaGrafica,
     categoriaSeleccionada: ResumenCategoriaFiltro?,
     bucketSeleccionado: ResumenBucketFiltro?,
+    categorias: List<MovimientoCategoria>,
+    categoriasExcluidasIds: Set<Long>,
     onPeriodoChange: (ResumenPeriodo) -> Unit,
     onDireccionChange: (ResumenDireccion) -> Unit,
     onCategoriaDireccionChange: (ResumenDireccion) -> Unit,
@@ -90,8 +79,11 @@ internal fun MovimientosResumenPanel(
     onClearCategoria: () -> Unit,
     onBucketClick: (MovimientoDia) -> Unit,
     onClearBucket: () -> Unit,
+    onToggleCategoriaEnGraficas: (categoriaId: Long, incluida: Boolean) -> Unit,
+    onCategoriaAbsolutoChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val absolutoCombinado = categoriaDireccion == ResumenDireccion.TODAS
     val crecimiento = remember(
         resumen.movimientos,
         resumen.entradas,
@@ -102,6 +94,7 @@ internal fun MovimientosResumenPanel(
         categoriaGrafica,
         categoriaSeleccionada,
         bucketSeleccionado,
+        categoriasExcluidasIds,
     ) {
         Animatable(0f)
     }
@@ -115,6 +108,7 @@ internal fun MovimientosResumenPanel(
         categoriaGrafica,
         categoriaSeleccionada,
         bucketSeleccionado,
+        categoriasExcluidasIds,
     ) {
         crecimiento.snapTo(0f)
         crecimiento.animateTo(1f, tween(520))
@@ -134,6 +128,35 @@ internal fun MovimientosResumenPanel(
             onClearCategoria = onClearCategoria,
             onClearBucket = onClearBucket,
         )
+        if (categorias.isNotEmpty()) {
+            OsnovaCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Categorías en gráficas", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "Desmarca las que no quieras medir (p. ej. transferencias).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    categorias.forEach { categoria ->
+                        val incluida = categoria.id !in categoriasExcluidasIds
+                        val etiqueta = buildString {
+                            append(categoria.nombre)
+                            if (categoria.esTransferencia) append(" · traspaso")
+                        }
+                        OsnovaFilterChip(
+                            label = etiqueta,
+                            selected = incluida,
+                            onClick = {
+                                onToggleCategoriaEnGraficas(categoria.id, !incluida)
+                            },
+                        )
+                    }
+                }
+            }
+        }
         OsnovaCard(modifier = Modifier.fillMaxWidth()) {
             Text(tituloPeriodo(periodo), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -167,24 +190,46 @@ internal fun MovimientosResumenPanel(
         OsnovaCard(modifier = Modifier.fillMaxWidth()) {
             Text("Por categoría", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = "Entradas o salidas · barras o pastel.",
+                text = if (absolutoCombinado) {
+                    "Entradas y salidas por valor absoluto · color fijo por categoría."
+                } else {
+                    "Entradas o salidas · barras o pastel · color fijo por categoría."
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Checkbox(
+                    checked = absolutoCombinado,
+                    onCheckedChange = onCategoriaAbsolutoChange,
+                )
+                Text(
+                    text = "Valor absoluto (entradas y salidas)",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onCategoriaAbsolutoChange(!absolutoCombinado) },
+                )
+            }
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                OsnovaFilterChip(
-                    label = "Salidas",
-                    selected = categoriaDireccion == ResumenDireccion.SALIDA,
-                    onClick = { onCategoriaDireccionChange(ResumenDireccion.SALIDA) },
-                )
-                OsnovaFilterChip(
-                    label = "Entradas",
-                    selected = categoriaDireccion == ResumenDireccion.ENTRADA,
-                    onClick = { onCategoriaDireccionChange(ResumenDireccion.ENTRADA) },
-                )
+                if (!absolutoCombinado) {
+                    OsnovaFilterChip(
+                        label = "Salidas",
+                        selected = categoriaDireccion == ResumenDireccion.SALIDA,
+                        onClick = { onCategoriaDireccionChange(ResumenDireccion.SALIDA) },
+                    )
+                    OsnovaFilterChip(
+                        label = "Entradas",
+                        selected = categoriaDireccion == ResumenDireccion.ENTRADA,
+                        onClick = { onCategoriaDireccionChange(ResumenDireccion.ENTRADA) },
+                    )
+                }
                 OsnovaFilterChip(
                     label = "Barras",
                     selected = categoriaGrafica == ResumenCategoriaGrafica.BARRAS,
@@ -205,6 +250,7 @@ internal fun MovimientosResumenPanel(
             } else if (categoriaGrafica == ResumenCategoriaGrafica.PASTEL) {
                 PastelCategorias(
                     categorias = resumen.porCategoria,
+                    catalogo = categorias,
                     currency = currency,
                     progreso = crecimiento.value,
                     seleccionada = categoriaSeleccionada,
@@ -217,6 +263,7 @@ internal fun MovimientosResumenPanel(
                         categoriaSeleccionada.direccion == categoria.direccion
                     BarraCategoria(
                         item = categoria,
+                        color = colorDeCategoria(categoria, categorias),
                         maximo = maximo,
                         progreso = crecimiento.value,
                         montoLabel = currency.format(categoria.monto),
@@ -225,7 +272,93 @@ internal fun MovimientosResumenPanel(
                     )
                 }
             }
+            Text(
+                text = when {
+                    categoriaSeleccionada != null && bucketSeleccionado != null ->
+                        "Movimientos · categoría y periodo"
+                    categoriaSeleccionada != null -> "Movimientos · categoría"
+                    bucketSeleccionado != null -> "Movimientos · periodo"
+                    else -> "Movimientos"
+                },
+                style = MaterialTheme.typography.labelMedium,
+            )
+            if (resumen.lineasCategoria.isEmpty()) {
+                Text(
+                    text = "Sin movimientos en este filtro.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                resumen.lineasCategoria.forEach { linea ->
+                    ResumenMovimientoRow(
+                        linea = linea,
+                        currency = currency,
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ResumenMovimientoRow(
+    linea: CuentaKardexLinea,
+    currency: NumberFormat,
+) {
+    val esEntrada = linea.entrada > 0.0
+    val monto = if (esEntrada) linea.entrada else linea.salida
+    val montoLabel = if (esEntrada) {
+        "+${currency.format(monto)}"
+    } else {
+        "−${currency.format(monto)}"
+    }
+    val titulo = when {
+        linea.esTransferencia && esEntrada -> "Transferencia recibida"
+        linea.esTransferencia -> "Transferencia enviada"
+        else -> linea.concepto
+    }
+    val meta = buildString {
+        append(linea.fecha.orEmpty())
+        when {
+            linea.esTransferencia && !linea.contraparte.isNullOrBlank() -> {
+                append(if (esEntrada) " · De " else " · A ")
+                append(linea.contraparte)
+            }
+            !linea.descripcion.isNullOrBlank() -> {
+                append(" · ")
+                append(linea.descripcion)
+            }
+        }
+    }
+    val tone = when {
+        linea.esTransferencia -> OsnovaAmountTone.Neutral
+        esEntrada -> OsnovaAmountTone.In
+        else -> OsnovaAmountTone.Out
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+            )
+            if (meta.isNotBlank()) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+        }
+        OsnovaAmount(text = montoLabel, tone = tone)
     }
 }
 
@@ -504,12 +637,16 @@ private fun BarraVertical(
 @Composable
 private fun PastelCategorias(
     categorias: List<MovimientoCategoriaTotal>,
+    catalogo: List<MovimientoCategoria>,
     currency: NumberFormat,
     progreso: Float,
     seleccionada: ResumenCategoriaFiltro?,
     onCategoriaClick: (MovimientoCategoriaTotal) -> Unit,
 ) {
     val total = categorias.sumOf { it.monto }.coerceAtLeast(0.000_000_1)
+    val colores = remember(categorias, catalogo) {
+        categorias.map { colorDeCategoria(it, catalogo) }
+    }
     val percentFormat = remember {
         NumberFormat.getPercentInstance(Locale("es", "MX")).apply {
             minimumFractionDigits = 0
@@ -539,7 +676,7 @@ private fun PastelCategorias(
                 var start = -90f
                 categorias.forEachIndexed { index, item ->
                     val sweep = ((item.monto / total) * 360.0).toFloat().coerceAtLeast(0.4f)
-                    val color = ColoresPastel[index % ColoresPastel.size]
+                    val color = colores[index]
                     val selected = seleccionada?.nombre == item.nombre &&
                         seleccionada.direccion == item.direccion
                     drawArc(
@@ -586,7 +723,7 @@ private fun PastelCategorias(
                             modifier = Modifier
                                 .size(10.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(ColoresPastel[index % ColoresPastel.size]),
+                                .background(colores[index]),
                         )
                         Text(
                             text = item.nombre,
@@ -613,6 +750,7 @@ private fun PastelCategorias(
 @Composable
 private fun BarraCategoria(
     item: MovimientoCategoriaTotal,
+    color: Color,
     maximo: Double,
     progreso: Float,
     montoLabel: String,
@@ -620,11 +758,6 @@ private fun BarraCategoria(
     onClick: () -> Unit,
 ) {
     val fraccion = if (maximo <= 0.0) 0f else (item.monto / maximo).toFloat() * progreso
-    val color = when (item.direccion) {
-        1 -> LimaSenal
-        -1 -> Coral
-        else -> Acero
-    }
     OsnovaPressableCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -636,6 +769,12 @@ private fun BarraCategoria(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(color),
+            )
             Text(
                 text = item.nombre,
                 style = MaterialTheme.typography.bodySmall,
@@ -667,4 +806,14 @@ private fun BarraCategoria(
             )
         }
     }
+}
+
+private fun colorDeCategoria(
+    item: MovimientoCategoriaTotal,
+    catalogo: List<MovimientoCategoria>,
+): Color {
+    val hex = catalogo.firstOrNull {
+        it.nombre == item.nombre && it.direccion == item.direccion
+    }?.color
+    return parseCategoriaColor(hex)
 }

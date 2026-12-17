@@ -74,7 +74,9 @@ data class CuentaKardexLinea(
     val entrada: Double,
     val salida: Double,
     val saldo: Double,
-    /** Traspaso entre cuentas. No entra en totales de ingreso ni egreso. */
+    /** Categoría del movimiento ([MOVIMIENTOS_CATEGORIAS.ID]). */
+    val categoriaId: Long = 0L,
+    /** Traspaso entre cuentas. */
     val esTransferencia: Boolean = false,
     /** La otra cuenta del traspaso, si [esTransferencia]. */
     val contraparte: String? = null,

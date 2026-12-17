@@ -19,6 +19,7 @@ import com.bogarabbad.finapp.ui.components.OsnovaTabRow
 
 private enum class CuentasTab(val label: String) {
     Cuentas("Cuentas"),
+    Agrupaciones("Agrupaciones"),
     Categorias("Tipos"),
     Apartados("Apartados"),
 }
@@ -47,6 +48,10 @@ fun CuentasModuleScreen(
                 CuentasTab.Cuentas -> {
                     val viewModel: CuentasViewModel = viewModel(factory = viewModelFactory)
                     CuentasScreen(viewModel = viewModel)
+                }
+                CuentasTab.Agrupaciones -> {
+                    val viewModel: AgrupacionesCuentasViewModel = viewModel(factory = viewModelFactory)
+                    AgrupacionesCuentasScreen(viewModel = viewModel)
                 }
                 CuentasTab.Categorias -> {
                     val viewModel: CategoriasCuentasViewModel = viewModel(factory = viewModelFactory)

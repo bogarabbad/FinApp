@@ -16,7 +16,7 @@ class MovimientoCategoriaDao(
         db.rawQuery(
             """
             SELECT ID, USUARIO_ID, CLAVE, NOMBRE, DESCRIPCION, DIRECCION,
-                ES_TRANSFERENCIA, CREADO_EN, ACTUALIZADO_EN
+                ES_TRANSFERENCIA, COLOR, CREADO_EN, ACTUALIZADO_EN
             FROM MOVIMIENTOS_CATEGORIAS
             WHERE USUARIO_ID = ?
             ORDER BY DIRECCION DESC, CLAVE COLLATE NOCASE
@@ -36,6 +36,7 @@ class MovimientoCategoriaDao(
             put("NOMBRE", categoria.nombre.trim())
             put("DESCRIPCION", categoria.descripcion?.trim().orEmpty().ifBlank { null })
             put("DIRECCION", categoria.direccion)
+            put("COLOR", normalizeColor(categoria.color))
             put("CREADO_EN", now())
             put("ACTUALIZADO_EN", now())
         }
@@ -48,6 +49,7 @@ class MovimientoCategoriaDao(
             put("NOMBRE", categoria.nombre.trim())
             put("DESCRIPCION", categoria.descripcion?.trim().orEmpty().ifBlank { null })
             put("DIRECCION", categoria.direccion)
+            put("COLOR", normalizeColor(categoria.color))
             put("ACTUALIZADO_EN", now())
         }
         return db.update(
@@ -75,6 +77,7 @@ class MovimientoCategoriaDao(
             descripcion = getStringOrNull("DESCRIPCION"),
             direccion = getInt(getColumnIndexOrThrow("DIRECCION")),
             esTransferencia = getInt(getColumnIndexOrThrow("ES_TRANSFERENCIA")) == 1,
+            color = normalizeColor(getStringOrNull("COLOR")),
             creadoEn = getStringOrNull("CREADO_EN"),
             actualizadoEn = getStringOrNull("ACTUALIZADO_EN"),
         )
@@ -85,7 +88,20 @@ class MovimientoCategoriaDao(
         return if (isNull(index)) null else getString(index)
     }
 
+    private fun normalizeColor(raw: String?): String {
+        val value = raw?.trim().orEmpty()
+        return if (value.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
+            "#${value.drop(1).uppercase()}"
+        } else {
+            COLOR_DEFAULT
+        }
+    }
+
     private fun now(): String {
         return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+    }
+
+    companion object {
+        private const val COLOR_DEFAULT = "#5B8FA8"
     }
 }

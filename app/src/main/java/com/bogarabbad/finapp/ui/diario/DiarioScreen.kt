@@ -81,23 +81,23 @@ fun DiarioScreen(
                     OsnovaCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Cómo te sientes",
+                                text = "Nueva nota",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = "Solo texto y la hora del registro. No toca tus movimientos.",
+                                text = "Registros o recordatorios útiles para más adelante.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             OutlinedTextField(
                                 value = state.texto,
                                 onValueChange = viewModel::setTexto,
-                                label = { Text("Hoy me siento…") },
+                                label = { Text("Escribe tu nota…") },
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             OsnovaButton(
-                                text = "Registrar",
+                                text = "Guardar",
                                 onClick = viewModel::registrar,
                                 enabled = state.canSubmit,
                                 loading = state.isSaving,
@@ -107,12 +107,12 @@ fun DiarioScreen(
                     }
                     if (state.entradas.isEmpty()) {
                         OsnovaEmptyState(
-                            title = "Sin entradas",
-                            message = "Cuando registres cómo te sientes, aparecen aquí.",
+                            title = "Sin notas",
+                            message = "Cuando guardes una nota o recordatorio, aparece aquí.",
                         )
                     } else {
                         Text(
-                            text = "Reciente",
+                            text = "Recientes",
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(

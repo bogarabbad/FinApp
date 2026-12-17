@@ -25,7 +25,7 @@ import com.bogarabbad.finapp.ui.components.osnovaTick
 @Composable
 fun ConfiguracionScreen(
     viewModel: ConfiguracionViewModel,
-    onOpenDiario: () -> Unit,
+    onOpenNotas: () -> Unit,
 ) {
     val uiMode by viewModel.uiMode.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
@@ -49,16 +49,16 @@ fun ConfiguracionScreen(
         OsnovaPressableCard(
             onClick = {
                 haptic.osnovaPress()
-                onOpenDiario()
+                onOpenNotas()
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = "Diario",
+                text = "Notas",
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = "Cómo te sientes. Solo texto y la hora del registro.",
+                text = "Registros y recordatorios útiles para más adelante.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

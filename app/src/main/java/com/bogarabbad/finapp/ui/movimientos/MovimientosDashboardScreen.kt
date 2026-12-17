@@ -57,6 +57,7 @@ fun MovimientosDashboardScreen(
         categoria = state.categoria,
         bucket = state.bucket,
         direccionCategoria = state.categoriaDireccion,
+        categoriasExcluidasIds = state.categoriasExcluidasIds,
     )
 
     LazyColumn(
@@ -115,6 +116,8 @@ fun MovimientosDashboardScreen(
                 categoriaGrafica = state.categoriaGrafica,
                 categoriaSeleccionada = state.categoria,
                 bucketSeleccionado = state.bucket,
+                categorias = state.categorias,
+                categoriasExcluidasIds = state.categoriasExcluidasIds,
                 onPeriodoChange = viewModel::setPeriodo,
                 onDireccionChange = viewModel::setDireccion,
                 onCategoriaDireccionChange = viewModel::setCategoriaDireccion,
@@ -133,6 +136,8 @@ fun MovimientosDashboardScreen(
                     )
                 },
                 onClearBucket = viewModel::clearBucket,
+                onToggleCategoriaEnGraficas = viewModel::setCategoriaEnGraficas,
+                onCategoriaAbsolutoChange = viewModel::setCategoriaAbsoluto,
             )
         }
     }

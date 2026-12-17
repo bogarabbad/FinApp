@@ -38,6 +38,7 @@ class MovimientosDashboardActivity : ComponentActivity() {
         val viewModelFactory = MovimientosDashboardViewModel.factory(
             cuentasRepository = CuentasRepository(app.database),
             movimientosRepository = MovimientosRepository(app.database),
+            appSettings = app.appSettings,
             cuentaId = cuentaId,
             fechaDesde = fechaDesde,
             fechaHasta = fechaHasta,

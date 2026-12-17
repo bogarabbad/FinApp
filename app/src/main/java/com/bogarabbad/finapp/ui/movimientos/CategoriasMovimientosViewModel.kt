@@ -59,6 +59,7 @@ class CategoriasMovimientosViewModel(
                     nombre = "",
                     descripcion = "",
                     direccion = -1,
+                    color = CATEGORIA_COLOR_DEFAULT,
                 ),
                 errorMessage = null,
             )
@@ -78,6 +79,7 @@ class CategoriasMovimientosViewModel(
         nombre: String,
         descripcion: String,
         direccion: Int,
+        color: String,
     ) {
         val current = _uiState.value.editing ?: return
         viewModelScope.launch {
@@ -88,6 +90,7 @@ class CategoriasMovimientosViewModel(
                         nombre = nombre,
                         descripcion = descripcion,
                         direccion = direccion,
+                        color = normalizeCategoriaColor(color),
                     ),
                 )
             }.onSuccess {

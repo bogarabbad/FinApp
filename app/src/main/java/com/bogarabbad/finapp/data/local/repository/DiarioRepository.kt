@@ -19,7 +19,7 @@ class DiarioRepository(
 
     suspend fun registrar(nueva: NuevaDiarioEntrada): Long = withContext(Dispatchers.IO) {
         val texto = nueva.texto.trim()
-        require(texto.isNotEmpty()) { "Escribe cómo te sientes" }
+        require(texto.isNotEmpty()) { "Escribe una nota" }
         dao.insert(
             DiarioEntrada(
                 usuarioId = LocalUsuario.ID,

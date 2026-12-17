@@ -12,6 +12,8 @@ data class Cuenta(
     val esPrincipal: Boolean = false,
     /** Si es false, no se permiten movimientos que dejen el saldo < 0. */
     val permiteNegativos: Boolean = true,
+    /** Si es true, el [monto] entra en el total «Saldo disponible». */
+    val esSaldoDisponible: Boolean = true,
     val creadoEn: String? = null,
     val actualizadoEn: String? = null,
 )

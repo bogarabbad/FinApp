@@ -70,9 +70,9 @@ fun FinAppRoot(
     )
     val primaryRoutes = destinations.map { it.destination.route }.toSet()
     val showBottomBar = currentRoute in primaryRoutes
-    val isDiario = currentRoute == AppDestination.Diario.route
+    val isNotas = currentRoute == AppDestination.Notas.route
     val title = when (currentRoute) {
-        AppDestination.Diario.route -> AppDestination.Diario.title
+        AppDestination.Notas.route -> AppDestination.Notas.title
         else -> destinations
             .firstOrNull { it.destination.route == currentRoute }
             ?.destination
@@ -104,7 +104,7 @@ fun FinAppRoot(
                     }
                 },
                 navigationIcon = {
-                    if (isDiario) {
+                    if (isNotas) {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
@@ -133,7 +133,7 @@ fun FinAppRoot(
                             icon = it.icon,
                         )
                     },
-                    selectedRoute = if (isDiario) {
+                    selectedRoute = if (isNotas) {
                         AppDestination.Configuracion.route
                     } else {
                         currentRoute
@@ -165,14 +165,14 @@ fun FinAppRoot(
                 val viewModel: ConfiguracionViewModel = viewModel(factory = viewModelFactory)
                 ConfiguracionScreen(
                     viewModel = viewModel,
-                    onOpenDiario = {
-                        navController.navigate(AppDestination.Diario.route) {
+                    onOpenNotas = {
+                        navController.navigate(AppDestination.Notas.route) {
                             launchSingleTop = true
                         }
                     },
                 )
             }
-            appScreen(AppDestination.Diario.route) {
+            appScreen(AppDestination.Notas.route) {
                 val viewModel: DiarioViewModel = viewModel(factory = viewModelFactory)
                 DiarioScreen(viewModel = viewModel)
             }

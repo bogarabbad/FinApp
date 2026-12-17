@@ -2,6 +2,7 @@ package com.bogarabbad.finapp.data.local.repository
 
 import com.bogarabbad.finapp.data.local.LocalUsuario
 import com.bogarabbad.finapp.data.local.dao.CategoriaCuentaDao
+import com.bogarabbad.finapp.data.local.dao.CuentaAgrupacionDao
 import com.bogarabbad.finapp.data.local.dao.CuentaDao
 import com.bogarabbad.finapp.data.local.dao.CuentaSaldoDao
 import com.bogarabbad.finapp.data.local.dao.CuentaSaldoEstatusDao
@@ -10,6 +11,8 @@ import com.bogarabbad.finapp.data.local.db.FinAppDatabase
 import com.bogarabbad.finapp.data.local.db.SeedData
 import com.bogarabbad.finapp.data.local.model.CategoriaCuenta
 import com.bogarabbad.finapp.data.local.model.Cuenta
+import com.bogarabbad.finapp.data.local.model.CuentaAgrupacion
+import com.bogarabbad.finapp.data.local.model.CuentaAgrupacionDetalle
 import com.bogarabbad.finapp.data.local.model.CuentaSaldo
 import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
 import com.bogarabbad.finapp.data.local.model.NuevoMovimiento
@@ -22,6 +25,7 @@ class CuentasRepository(
     private val db get() = database.writableDatabase
     private val categoriaDao get() = CategoriaCuentaDao(db)
     private val cuentaDao get() = CuentaDao(db)
+    private val agrupacionDao get() = CuentaAgrupacionDao(db)
     private val saldoEstatusDao get() = CuentaSaldoEstatusDao(db)
     private val saldoDao get() = CuentaSaldoDao(db)
     private val movimientoDao get() = MovimientoDao(db)
@@ -195,5 +199,44 @@ class CuentasRepository(
         } finally {
             db.endTransaction()
         }
+    }
+
+    suspend fun listAgrupacionesDetalle(): List<CuentaAgrupacionDetalle> =
+        withContext(Dispatchers.IO) {
+            agrupacionDao.listDetalles()
+        }
+
+    suspend fun saveAgrupacion(
+        agrupacion: CuentaAgrupacion,
+        cuentaIds: Collection<Long>,
+    ) = withContext(Dispatchers.IO) {
+        val normalized = agrupacion.copy(
+            usuarioId = LocalUsuario.ID,
+            clave = agrupacion.clave.trim(),
+            nombre = agrupacion.nombre.trim(),
+            descripcion = agrupacion.descripcion?.trim()?.ifBlank { null },
+        )
+        require(normalized.clave.isNotEmpty()) { "La clave es obligatoria" }
+        require(normalized.nombre.isNotEmpty()) { "El nombre es obligatorio" }
+        val cuentasValidas = cuentaDao.getAll().map { it.id }.toSet()
+        val miembros = cuentaIds.filter { it in cuentasValidas }.distinct()
+
+        db.beginTransaction()
+        try {
+            val id = if (normalized.id == 0L) {
+                agrupacionDao.insert(normalized)
+            } else {
+                agrupacionDao.update(normalized)
+                normalized.id
+            }
+            agrupacionDao.replaceMiembros(id, miembros)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    suspend fun deleteAgrupacion(id: Long) = withContext(Dispatchers.IO) {
+        agrupacionDao.delete(id)
     }
 }

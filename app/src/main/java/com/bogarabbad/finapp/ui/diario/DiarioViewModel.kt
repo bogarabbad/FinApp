@@ -55,7 +55,7 @@ class DiarioViewModel(
                     it.copy(
                         isLoading = false,
                         refreshNonce = it.refreshNonce + 1,
-                        errorMessage = error.message ?: "No se pudo cargar el diario",
+                        errorMessage = error.message ?: "No se pudieron cargar las notas",
                     )
                 }
             }
@@ -82,14 +82,14 @@ class DiarioViewModel(
                         entradas = entradas,
                         texto = "",
                         isSaving = false,
-                        successMessage = "Registrado en el diario",
+                        successMessage = "Nota guardada",
                     )
                 }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = error.message ?: "No se pudo registrar en el diario",
+                        errorMessage = error.message ?: "No se pudo guardar la nota",
                     )
                 }
             }
@@ -106,12 +106,12 @@ class DiarioViewModel(
                 _uiState.update {
                     it.copy(
                         entradas = entradas,
-                        successMessage = "Entrada del diario eliminada",
+                        successMessage = "Nota eliminada",
                     )
                 }
             }.onFailure { error ->
                 _uiState.update {
-                    it.copy(errorMessage = error.message ?: "No se pudo eliminar la entrada")
+                    it.copy(errorMessage = error.message ?: "No se pudo eliminar la nota")
                 }
             }
         }

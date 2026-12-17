@@ -7,6 +7,7 @@ import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
 import com.bogarabbad.finapp.data.settings.AppSettings
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
+import com.bogarabbad.finapp.ui.cuentas.AgrupacionesCuentasViewModel
 import com.bogarabbad.finapp.ui.cuentas.CategoriasCuentasViewModel
 import com.bogarabbad.finapp.ui.cuentas.CuentasViewModel
 import com.bogarabbad.finapp.ui.diario.DiarioViewModel
@@ -34,6 +35,9 @@ class AppViewModelFactory(
             modelClass.isAssignableFrom(CategoriasCuentasViewModel::class.java) -> {
                 CategoriasCuentasViewModel(cuentasRepository) as T
             }
+            modelClass.isAssignableFrom(AgrupacionesCuentasViewModel::class.java) -> {
+                AgrupacionesCuentasViewModel(cuentasRepository) as T
+            }
             modelClass.isAssignableFrom(MovimientosViewModel::class.java) -> {
                 MovimientosViewModel(movimientosRepository, cuentasRepository) as T
             }
@@ -41,6 +45,7 @@ class AppViewModelFactory(
                 MovimientosDashboardViewModel(
                     cuentasRepository = cuentasRepository,
                     movimientosRepository = movimientosRepository,
+                    appSettings = appSettings,
                 ) as T
             }
             modelClass.isAssignableFrom(TransferenciasViewModel::class.java) -> {

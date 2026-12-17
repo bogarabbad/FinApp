@@ -17,6 +17,10 @@ data class CuentasUiState(
     val refreshNonce: Int = 0,
 ) {
     val saldoNeto: Double get() = items.sumOf { it.monto }
+    val saldoDisponible: Double
+        get() = items.filter { it.esSaldoDisponible }.sumOf { it.monto }
+    val cuentasDisponibles: Int
+        get() = items.count { it.esSaldoDisponible }
 }
 
 class CuentasViewModel(

@@ -1,7 +1,7 @@
 package com.bogarabbad.finapp.data.local.model
 
 /**
- * Entrada del diario de ánimo (dominio personal).
+ * Nota o recordatorio (dominio personal).
  * Solo texto y momento de registro; sin vínculo a cuentas ni movimientos.
  */
 data class DiarioEntrada(

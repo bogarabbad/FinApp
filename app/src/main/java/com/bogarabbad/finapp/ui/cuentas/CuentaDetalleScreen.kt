@@ -163,6 +163,7 @@ fun CuentaDetalleScreen(
                             onCategoriaChange = viewModel::setCategoriaId,
                             onEsPrincipalChange = viewModel::setEsPrincipal,
                             onPermiteNegativosChange = viewModel::setPermiteNegativos,
+                            onEsSaldoDisponibleChange = viewModel::setEsSaldoDisponible,
                             onAjusteSaldoChange = viewModel::setAjusteSaldo,
                             onAjusteDescripcionChange = viewModel::setAjusteDescripcion,
                             onAjustarSaldo = viewModel::ajustarSaldo,
@@ -524,6 +525,7 @@ private fun CuentaDetalleForm(
     onCategoriaChange: (Long?) -> Unit,
     onEsPrincipalChange: (Boolean) -> Unit,
     onPermiteNegativosChange: (Boolean) -> Unit,
+    onEsSaldoDisponibleChange: (Boolean) -> Unit,
     onAjusteSaldoChange: (String) -> Unit,
     onAjusteDescripcionChange: (String) -> Unit,
     onAjustarSaldo: () -> Unit,
@@ -711,6 +713,28 @@ private fun CuentaDetalleForm(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Checkbox(
+                checked = state.esSaldoDisponible,
+                onCheckedChange = onEsSaldoDisponibleChange,
+            )
+            Text(
+                text = "Incluir en saldo disponible",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.clickable {
+                    onEsSaldoDisponibleChange(!state.esSaldoDisponible)
+                },
+            )
+        }
+        Text(
+            text = "Suma el saldo contable de esta cuenta al total que tienes disponible para mover.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
         OsnovaButton(
             text = "Guardar",
             onClick = onSave,
@@ -756,6 +780,7 @@ private fun CuentaTabContent(
                 onCategoriaChange = viewModel::setCategoriaId,
                 onEsPrincipalChange = viewModel::setEsPrincipal,
                 onPermiteNegativosChange = viewModel::setPermiteNegativos,
+                onEsSaldoDisponibleChange = viewModel::setEsSaldoDisponible,
                 onAjusteSaldoChange = viewModel::setAjusteSaldo,
                 onAjusteDescripcionChange = viewModel::setAjusteDescripcion,
                 onAjustarSaldo = viewModel::ajustarSaldo,

@@ -36,6 +36,7 @@ data class CuentaDetalleUiState(
     val categoriaId: Long? = null,
     val esPrincipal: Boolean = false,
     val permiteNegativos: Boolean = true,
+    val esSaldoDisponible: Boolean = true,
     val monto: Double = 0.0,
     val categorias: List<CategoriaCuenta> = emptyList(),
     val cuentas: List<Cuenta> = emptyList(),
@@ -333,6 +334,7 @@ class CuentaDetalleViewModel(
                             nombre = "",
                             descripcion = "",
                             permiteNegativos = true,
+                            esSaldoDisponible = true,
                         ),
                         kardex = emptyList(),
                         saldos = emptyList(),
@@ -349,6 +351,11 @@ class CuentaDetalleViewModel(
                         esPrincipal = data.cuenta.esPrincipal,
                         permiteNegativos = if (data.cuenta.id > 0L) {
                             data.cuenta.permiteNegativos
+                        } else {
+                            true
+                        },
+                        esSaldoDisponible = if (data.cuenta.id > 0L) {
+                            data.cuenta.esSaldoDisponible
                         } else {
                             true
                         },
@@ -400,6 +407,10 @@ class CuentaDetalleViewModel(
 
     fun setPermiteNegativos(value: Boolean) {
         _uiState.update { it.copy(permiteNegativos = value) }
+    }
+
+    fun setEsSaldoDisponible(value: Boolean) {
+        _uiState.update { it.copy(esSaldoDisponible = value) }
     }
 
     fun setAjusteSaldo(value: String) {
@@ -631,6 +642,7 @@ class CuentaDetalleViewModel(
                         categoriaId = state.categoriaId,
                         esPrincipal = state.esPrincipal,
                         permiteNegativos = state.permiteNegativos,
+                        esSaldoDisponible = state.esSaldoDisponible,
                         monto = state.monto,
                     ),
                 )

@@ -13,7 +13,7 @@ import com.bogarabbad.finapp.ui.diario.DiarioQuickActivity
 
 /**
  * Notificación persistente en el panel del sistema para registrar
- * previas de gasto (bitácora) y entradas del diario de ánimo.
+ * previas de gasto (bitácora) y notas / recordatorios.
  */
 object BitacoraNotificationHelper {
     const val CHANNEL_ID = "bitacora_rapida"

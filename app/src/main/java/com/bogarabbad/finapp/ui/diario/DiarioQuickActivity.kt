@@ -43,7 +43,7 @@ import com.bogarabbad.finapp.ui.theme.FinAppTheme
 import kotlinx.coroutines.launch
 
 /**
- * Diálogo rápido desde la notificación: texto libre → diario de ánimo.
+ * Diálogo rápido desde la notificación: texto libre → nota / recordatorio.
  */
 class DiarioQuickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,7 +113,7 @@ private fun DiarioQuickScreen(
         val nota = texto.trim()
         if (nota.isEmpty()) {
             haptic.osnovaReject()
-            onError("Escribe cómo te sientes")
+            onError("Escribe una nota")
             return
         }
         scope.launch {
@@ -126,7 +126,7 @@ private fun DiarioQuickScreen(
                 .onFailure { error ->
                     saving = false
                     haptic.osnovaReject()
-                    onError(error.message ?: "No se pudo registrar")
+                    onError(error.message ?: "No se pudo guardar")
                 }
         }
     }
@@ -139,18 +139,18 @@ private fun DiarioQuickScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Diario",
+                text = "Nueva nota",
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                text = "Solo se guarda el texto y la hora. No toca tus movimientos.",
+                text = "Guarda un registro o recordatorio para más adelante.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = texto,
                 onValueChange = { texto = it },
-                label = { Text("Hoy me siento…") },
+                label = { Text("Escribe tu nota…") },
                 enabled = !saving,
                 minLines = 3,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -160,7 +160,7 @@ private fun DiarioQuickScreen(
                     .focusRequester(focusRequester),
             )
             OsnovaButton(
-                text = "Registrar",
+                text = "Guardar",
                 onClick = { submit() },
                 enabled = !saving && texto.isNotBlank(),
                 loading = saving,
