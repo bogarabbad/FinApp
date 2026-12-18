@@ -2,6 +2,7 @@ package com.bogarabbad.finapp.ui.diario
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,11 +30,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bogarabbad.finapp.data.local.model.DiarioEntrada
 import com.bogarabbad.finapp.ui.components.OsnovaButton
+import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
 import com.bogarabbad.finapp.ui.components.OsnovaCard
 import com.bogarabbad.finapp.ui.components.OsnovaEmptyState
 import com.bogarabbad.finapp.ui.components.OsnovaMessageEffect
+import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
 import com.bogarabbad.finapp.ui.components.OsnovaShimmerList
 import com.bogarabbad.finapp.ui.components.OsnovaSwipeRow
+import com.bogarabbad.finapp.ui.components.osnovaPress
 import com.bogarabbad.finapp.ui.components.osnovaThreshold
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,11 +85,15 @@ fun DiarioScreen(
                     OsnovaCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Nueva nota",
+                                text = if (state.isEditing) "Editar nota" else "Nueva nota",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = "Registros o recordatorios útiles para más adelante.",
+                                text = if (state.isEditing) {
+                                    "Modifica el texto y guarda los cambios."
+                                } else {
+                                    "Registros o recordatorios útiles para más adelante."
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -97,12 +105,21 @@ fun DiarioScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             OsnovaButton(
-                                text = "Guardar",
+                                text = if (state.isEditing) "Actualizar" else "Guardar",
                                 onClick = viewModel::registrar,
                                 enabled = state.canSubmit,
                                 loading = state.isSaving,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            if (state.isEditing) {
+                                OsnovaButton(
+                                    text = "Cancelar edición",
+                                    onClick = viewModel::cancelEdit,
+                                    enabled = !state.isSaving,
+                                    style = OsnovaButtonStyle.Text,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                     if (state.entradas.isEmpty()) {
@@ -116,7 +133,7 @@ fun DiarioScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Desliza para eliminar.",
+                            text = "Toca para editar · desliza para eliminar.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -125,7 +142,14 @@ fun DiarioScreen(
                                 enabled = !state.isSaving,
                                 onSwipe = { viewModel.delete(entrada) },
                             ) {
-                                DiarioEntradaRow(entrada = entrada)
+                                DiarioEntradaRow(
+                                    entrada = entrada,
+                                    selected = state.editingId == entrada.id,
+                                    onClick = {
+                                        haptic.osnovaPress()
+                                        viewModel.startEdit(entrada)
+                                    },
+                                )
                             }
                         }
                     }
@@ -159,13 +183,30 @@ fun DiarioScreen(
 @Composable
 private fun DiarioEntradaRow(
     entrada: DiarioEntrada,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    OsnovaCard(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = entrada.creadoEn.orEmpty(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    OsnovaPressableCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = entrada.creadoEn.orEmpty(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (selected) {
+                Text(
+                    text = "Editando",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         Text(
             text = entrada.texto,
             style = MaterialTheme.typography.bodyMedium,

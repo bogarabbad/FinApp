@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +45,8 @@ import com.bogarabbad.finapp.ui.components.OsnovaFormSheet
 import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
 import com.bogarabbad.finapp.ui.components.osnovaPress
 import com.bogarabbad.finapp.ui.theme.AzulOsnova
+import com.bogarabbad.finapp.ui.theme.Coral
+import com.bogarabbad.finapp.ui.theme.LimaSenal
 
 @Composable
 fun CategoriasMovimientosScreen(
@@ -50,27 +54,61 @@ fun CategoriasMovimientosScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<MovimientoCategoria?>(null) }
+    val emptyMessage = when {
+        state.items.isEmpty() -> "Agrega la primera para clasificar movimientos."
+        state.filtroDireccion == ResumenDireccion.ENTRADA ->
+            "No hay categorías de entrada con este filtro."
+        state.filtroDireccion == ResumenDireccion.SALIDA ->
+            "No hay categorías de salida con este filtro."
+        else -> "Agrega la primera para clasificar movimientos."
+    }
 
-    CrudListScaffold(
-        items = state.items,
-        isLoading = state.isLoading,
-        errorMessage = state.errorMessage,
-        onClearError = viewModel::clearError,
-        onAddClick = viewModel::startCreate,
-        emptyTitle = "Sin categorías",
-        emptyMessage = "Agrega la primera para clasificar movimientos.",
-        itemKey = { it.id },
-        onRefresh = viewModel::refresh,
-        refreshNonce = state.refreshNonce,
-        canSwipeDelete = { !SeedData.isProtectedMovimientoCategoria(it) },
-        onSwipeDelete = { pendingDelete = it },
-    ) { item ->
-        CategoriaMovimientoRow(
-            item = item,
-            canDelete = !SeedData.isProtectedMovimientoCategoria(item),
-            onClick = { viewModel.startEdit(item) },
-            onDelete = { pendingDelete = item },
-        )
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            OsnovaFilterChip(
+                label = "Todas",
+                selected = state.filtroDireccion == ResumenDireccion.TODAS,
+                onClick = { viewModel.setFiltroDireccion(ResumenDireccion.TODAS) },
+            )
+            OsnovaFilterChip(
+                label = "Entradas",
+                selected = state.filtroDireccion == ResumenDireccion.ENTRADA,
+                onClick = { viewModel.setFiltroDireccion(ResumenDireccion.ENTRADA) },
+            )
+            OsnovaFilterChip(
+                label = "Salidas",
+                selected = state.filtroDireccion == ResumenDireccion.SALIDA,
+                onClick = { viewModel.setFiltroDireccion(ResumenDireccion.SALIDA) },
+            )
+        }
+        CrudListScaffold(
+            items = state.itemsVisibles,
+            isLoading = state.isLoading,
+            errorMessage = state.errorMessage,
+            onClearError = viewModel::clearError,
+            onAddClick = viewModel::startCreate,
+            emptyTitle = if (state.items.isEmpty()) "Sin categorías" else "Sin coincidencias",
+            emptyMessage = emptyMessage,
+            itemKey = { it.id },
+            onRefresh = viewModel::refresh,
+            refreshNonce = state.refreshNonce,
+            canSwipeDelete = { !SeedData.isProtectedMovimientoCategoria(it) },
+            onSwipeDelete = { pendingDelete = it },
+            modifier = Modifier.weight(1f),
+        ) { item ->
+            CategoriaMovimientoRow(
+                item = item,
+                canDelete = !SeedData.isProtectedMovimientoCategoria(item),
+                onClick = { viewModel.startEdit(item) },
+                onDelete = { pendingDelete = item },
+            )
+        }
     }
 
     if (state.showEditor && state.editing != null) {
@@ -113,9 +151,18 @@ private fun CategoriaMovimientoRow(
         item.direccion == 1 -> "Entrada"
         else -> "Salida"
     }
+    val marcoColor = when {
+        item.esTransferencia -> null
+        item.direccion == 1 -> LimaSenal
+        else -> Coral
+    }
 
     val haptic = LocalHapticFeedback.current
-    OsnovaPressableCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OsnovaPressableCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        borderColor = marcoColor,
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

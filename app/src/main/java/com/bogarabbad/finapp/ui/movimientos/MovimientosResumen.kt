@@ -23,11 +23,20 @@ enum class ResumenCategoriaGrafica {
     PASTEL,
 }
 
+/** Segmento de categoría dentro de un periodo (para barras apiladas). */
+data class MovimientoPeriodoSegmento(
+    val nombre: String,
+    val direccion: Int,
+    val monto: Double,
+)
+
 data class MovimientoDia(
     val fecha: String,
     val etiqueta: String,
     val entradas: Double,
     val salidas: Double,
+    /** Desglose por categoría del periodo (entradas y/o salidas según filtro). */
+    val segmentos: List<MovimientoPeriodoSegmento> = emptyList(),
 )
 
 data class MovimientoCategoriaTotal(
@@ -108,12 +117,18 @@ fun List<CuentaKardexLinea>.toResumen(
         periodo = periodo,
         bucket = null,
     )
-    val dirCategoria = when (direccionCategoria) {
+    // Por categoría respeta el filtro global de Dirección; si es Entrada/Salida,
+    // anula el absoluto / chips locales del bloque.
+    val dirCategoria = when (direccion) {
         ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
         ResumenDireccion.SALIDA -> ResumenDireccion.SALIDA
-        ResumenDireccion.TODAS -> ResumenDireccion.TODAS
+        ResumenDireccion.TODAS -> when (direccionCategoria) {
+            ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
+            ResumenDireccion.SALIDA -> ResumenDireccion.SALIDA
+            ResumenDireccion.TODAS -> ResumenDireccion.TODAS
+        }
     }
-    // Categorías: dirección del bloque (o ambas en absoluto) + bucket.
+    // Categorías: dirección efectiva + bucket.
     val categoriasBase = medibles.filtrarKardex(
         direccion = dirCategoria,
         categoria = null,
@@ -193,8 +208,7 @@ fun List<CuentaKardexLinea>.toResumen(
         categoria != null -> {
             if (categoria.direccion == 1) ResumenDireccion.ENTRADA else ResumenDireccion.SALIDA
         }
-        dirCategoria == ResumenDireccion.TODAS -> ResumenDireccion.TODAS
-        else -> direccion
+        else -> dirCategoria
     }
     val lineasListado = medibles.filtrarKardex(
         direccion = direccionListado,
@@ -284,11 +298,34 @@ private fun construirPeriodos(
             ResumenDireccion.ENTRADA -> 0.0
             else -> grupo.sumOf { it.salida }
         }
+        val segmentos = grupo
+            .flatMap { linea ->
+                buildList {
+                    val concepto = linea.concepto.ifBlank { "Sin concepto" }
+                    if (direccion != ResumenDireccion.SALIDA && linea.entrada > 0.0) {
+                        add(Triple(concepto, 1, linea.entrada))
+                    }
+                    if (direccion != ResumenDireccion.ENTRADA && linea.salida > 0.0) {
+                        add(Triple(concepto, -1, linea.salida))
+                    }
+                }
+            }
+            .groupBy { it.first to it.second }
+            .map { (claveCat, partes) ->
+                MovimientoPeriodoSegmento(
+                    nombre = claveCat.first,
+                    direccion = claveCat.second,
+                    monto = partes.sumOf { it.third },
+                )
+            }
+            .filter { it.monto > 0.0 }
+            .sortedByDescending { it.monto }
         MovimientoDia(
             fecha = clave.clave,
             etiqueta = clave.etiqueta,
             entradas = entradas,
             salidas = salidas,
+            segmentos = segmentos,
         )
     }
 }

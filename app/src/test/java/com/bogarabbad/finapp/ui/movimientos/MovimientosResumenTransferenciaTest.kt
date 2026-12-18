@@ -84,6 +84,29 @@ class MovimientosResumenTransferenciaTest {
     }
 
     @Test
+    fun resumen_direccionGlobalRestringePorCategoria() {
+        val lineas = listOf(
+            linea(concepto = "Nómina", entrada = 100.0, salida = 0.0, categoriaId = 1, esTransferencia = false, movimientoId = 1),
+            linea(concepto = "Comida", entrada = 0.0, salida = 40.0, categoriaId = 2, esTransferencia = false, movimientoId = 2),
+        )
+        val soloEntradas = lineas.toResumen(
+            fechaDesde = "2026-12-01",
+            fechaHasta = "2026-12-11",
+            direccion = ResumenDireccion.ENTRADA,
+            direccionCategoria = ResumenDireccion.TODAS,
+        )
+        assertEquals(listOf("Nómina"), soloEntradas.porCategoria.map { it.nombre })
+
+        val soloSalidas = lineas.toResumen(
+            fechaDesde = "2026-12-01",
+            fechaHasta = "2026-12-11",
+            direccion = ResumenDireccion.SALIDA,
+            direccionCategoria = ResumenDireccion.ENTRADA,
+        )
+        assertEquals(listOf("Comida"), soloSalidas.porCategoria.map { it.nombre })
+    }
+
+    @Test
     fun resumen_listaMovimientosRespetaCategoriaODia() {
         val lineas = listOf(
             linea(
@@ -122,13 +145,24 @@ class MovimientosResumenTransferenciaTest {
         )
         assertEquals(listOf(2L, 1L), porCategoria.lineasCategoria.map { it.movimientoId })
 
-        val porDia = lineas.toResumen(
+        val porDiaSalidas = lineas.toResumen(
             fechaDesde = "2026-12-01",
             fechaHasta = "2026-12-11",
             periodo = ResumenPeriodo.DIA,
             bucket = ResumenBucketFiltro(clave = "2026-12-11", etiqueta = "11/12"),
+            direccionCategoria = ResumenDireccion.SALIDA,
         )
-        assertEquals(listOf(3L, 2L), porDia.lineasCategoria.map { it.movimientoId })
+        // El listado de «Por categoría» sigue la dirección del bloque (salidas).
+        assertEquals(listOf(2L), porDiaSalidas.lineasCategoria.map { it.movimientoId })
+
+        val porDiaTodas = lineas.toResumen(
+            fechaDesde = "2026-12-01",
+            fechaHasta = "2026-12-11",
+            periodo = ResumenPeriodo.DIA,
+            bucket = ResumenBucketFiltro(clave = "2026-12-11", etiqueta = "11/12"),
+            direccionCategoria = ResumenDireccion.TODAS,
+        )
+        assertEquals(listOf(3L, 2L), porDiaTodas.lineasCategoria.map { it.movimientoId })
     }
 
     private fun linea(

@@ -28,6 +28,14 @@ class DiarioRepository(
         )
     }
 
+    suspend fun actualizar(id: Long, texto: String) = withContext(Dispatchers.IO) {
+        val trimmed = texto.trim()
+        require(trimmed.isNotEmpty()) { "Escribe una nota" }
+        require(id > 0L) { "Nota no válida" }
+        val updated = dao.updateTexto(id, trimmed)
+        require(updated > 0) { "No se pudo actualizar la nota" }
+    }
+
     suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
         val deleted = dao.delete(id)
         require(deleted > 0) { "No se pudo eliminar la entrada" }

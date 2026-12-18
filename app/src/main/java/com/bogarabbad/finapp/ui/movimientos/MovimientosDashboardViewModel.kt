@@ -118,7 +118,25 @@ class MovimientosDashboardViewModel(
     }
 
     fun setDireccion(value: ResumenDireccion) {
-        _uiState.update { it.copy(direccion = value) }
+        _uiState.update { state ->
+            val categoria = state.categoria?.takeIf { filtro ->
+                when (value) {
+                    ResumenDireccion.TODAS -> true
+                    ResumenDireccion.ENTRADA -> filtro.direccion == 1
+                    ResumenDireccion.SALIDA -> filtro.direccion == -1
+                }
+            }
+            val categoriaDireccion = when (value) {
+                ResumenDireccion.ENTRADA -> ResumenDireccion.ENTRADA
+                ResumenDireccion.SALIDA -> ResumenDireccion.SALIDA
+                ResumenDireccion.TODAS -> state.categoriaDireccion
+            }
+            state.copy(
+                direccion = value,
+                categoria = categoria,
+                categoriaDireccion = categoriaDireccion,
+            )
+        }
     }
 
     fun setCategoriaDireccion(value: ResumenDireccion) {

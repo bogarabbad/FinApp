@@ -41,6 +41,22 @@ class DiarioDao(
         return db.insertOrThrow("DIARIO", null, values)
     }
 
+    fun updateTexto(
+        id: Long,
+        texto: String,
+        usuarioId: Long = LocalUsuario.ID,
+    ): Int {
+        val values = ContentValues().apply {
+            put("TEXTO", texto.trim())
+        }
+        return db.update(
+            "DIARIO",
+            values,
+            "ID = ? AND USUARIO_ID = ?",
+            arrayOf(id.toString(), usuarioId.toString()),
+        )
+    }
+
     fun delete(id: Long, usuarioId: Long = LocalUsuario.ID): Int {
         return db.delete(
             "DIARIO",

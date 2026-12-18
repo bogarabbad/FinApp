@@ -12,12 +12,21 @@ import kotlinx.coroutines.launch
 
 data class CategoriasMovimientosUiState(
     val items: List<MovimientoCategoria> = emptyList(),
+    /** Filtro de listado: TODAS / ENTRADA / SALIDA (transferencias solo en TODAS). */
+    val filtroDireccion: ResumenDireccion = ResumenDireccion.TODAS,
     val editing: MovimientoCategoria? = null,
     val showEditor: Boolean = false,
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
     val refreshNonce: Int = 0,
-)
+) {
+    val itemsVisibles: List<MovimientoCategoria>
+        get() = when (filtroDireccion) {
+            ResumenDireccion.TODAS -> items
+            ResumenDireccion.ENTRADA -> items.filter { !it.esTransferencia && it.direccion == 1 }
+            ResumenDireccion.SALIDA -> items.filter { !it.esTransferencia && it.direccion == -1 }
+        }
+}
 
 class CategoriasMovimientosViewModel(
     private val repository: MovimientosRepository,
@@ -114,6 +123,10 @@ class CategoriasMovimientosViewModel(
                     }
                 }
         }
+    }
+
+    fun setFiltroDireccion(value: ResumenDireccion) {
+        _uiState.update { it.copy(filtroDireccion = value) }
     }
 
     fun clearError() {

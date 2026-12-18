@@ -7,6 +7,7 @@ sealed class AppDestination(
     data object Home : AppDestination("home", "Inicio")
     data object Cuentas : AppDestination("cuentas", "Cuentas")
     data object Movimientos : AppDestination("movimientos", "Movimientos")
+    data object Presupuestos : AppDestination("presupuestos", "Presupuestos")
     data object Configuracion : AppDestination("configuracion", "Configuración")
     data object Notas : AppDestination("notas", "Notas")
 }

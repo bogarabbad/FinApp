@@ -83,9 +83,13 @@ class DiarioQuickActivity : ComponentActivity() {
     companion object {
         fun intent(context: Context): Intent {
             return Intent(context, DiarioQuickActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                addFlags(
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             }
         }
     }

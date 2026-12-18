@@ -15,17 +15,35 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +54,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.bogarabbad.finapp.data.local.model.CuentaKardexLinea
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.ui.components.OsnovaAmount
@@ -83,7 +106,10 @@ internal fun MovimientosResumenPanel(
     onCategoriaAbsolutoChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val absolutoCombinado = categoriaDireccion == ResumenDireccion.TODAS
+    /** Absoluto solo aplica si Dirección global es «Todas». */
+    val absolutoCombinado =
+        direccion == ResumenDireccion.TODAS && categoriaDireccion == ResumenDireccion.TODAS
+    val haptic = LocalHapticFeedback.current
     val crecimiento = remember(
         resumen.movimientos,
         resumen.entradas,
@@ -157,19 +183,48 @@ internal fun MovimientosResumenPanel(
                 }
             }
         }
+        var graficaPeriodoAmpliada by remember { mutableStateOf(false) }
         OsnovaCard(modifier = Modifier.fillMaxWidth()) {
-            Text(tituloPeriodo(periodo), style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = when (periodo) {
-                    ResumenPeriodo.DIA -> "Toca un día para filtrar."
-                    ResumenPeriodo.SEMANA -> "Toca una semana para filtrar."
-                    ResumenPeriodo.ANIO -> "Toca un mes para filtrar."
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (direccion == ResumenDireccion.TODAS) {
-                LeyendaDireccion()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(tituloPeriodo(periodo), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = when (periodo) {
+                            ResumenPeriodo.DIA -> "Toca un día para filtrar · mantén pulsado para ver montos."
+                            ResumenPeriodo.SEMANA -> "Toca una semana para filtrar · mantén pulsado para ver montos."
+                            ResumenPeriodo.ANIO -> "Toca un mes para filtrar · mantén pulsado para ver montos."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (resumen.porPeriodo.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            haptic.osnovaPress()
+                            graficaPeriodoAmpliada = true
+                        },
+                    ) {
+                        Icon(
+                            Icons.Outlined.OpenInFull,
+                            contentDescription = "Ampliar gráfica",
+                        )
+                    }
+                }
+            }
+            if (absolutoCombinado) {
+                if (direccion == ResumenDireccion.TODAS) {
+                    LeyendaDireccion()
+                }
+            } else {
+                Text(
+                    text = "Barras apiladas por categoría.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (resumen.porPeriodo.isEmpty()) {
                 Text(
@@ -182,43 +237,69 @@ internal fun MovimientosResumenPanel(
                     periodos = resumen.porPeriodo,
                     progreso = crecimiento.value,
                     direccion = direccion,
+                    absoluto = absolutoCombinado,
+                    catalogo = categorias,
+                    currency = currency,
                     seleccionado = bucketSeleccionado?.clave,
+                    barHeight = 84.dp,
+                    showMontosArriba = false,
                     onBucketClick = onBucketClick,
                 )
             }
         }
+        if (graficaPeriodoAmpliada && resumen.porPeriodo.isNotEmpty()) {
+            GraficaPeriodoAmpliadaDialog(
+                titulo = tituloPeriodo(periodo),
+                periodos = resumen.porPeriodo,
+                progreso = crecimiento.value,
+                direccion = direccion,
+                absoluto = absolutoCombinado,
+                catalogo = categorias,
+                currency = currency,
+                seleccionado = bucketSeleccionado?.clave,
+                onBucketClick = onBucketClick,
+                onDismiss = { graficaPeriodoAmpliada = false },
+            )
+        }
         OsnovaCard(modifier = Modifier.fillMaxWidth()) {
             Text("Por categoría", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = if (absolutoCombinado) {
-                    "Entradas y salidas por valor absoluto · color fijo por categoría."
-                } else {
-                    "Entradas o salidas · barras o pastel · color fijo por categoría."
+                text = when {
+                    direccion == ResumenDireccion.ENTRADA ->
+                        "Filtrado por Dirección · solo entradas."
+                    direccion == ResumenDireccion.SALIDA ->
+                        "Filtrado por Dirección · solo salidas."
+                    absolutoCombinado ->
+                        "Entradas (verde) y salidas (rojo) por valor absoluto."
+                    else ->
+                        "Entradas o salidas · barras o pastel · color de cada categoría."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Checkbox(
-                    checked = absolutoCombinado,
-                    onCheckedChange = onCategoriaAbsolutoChange,
-                )
-                Text(
-                    text = "Valor absoluto (entradas y salidas)",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onCategoriaAbsolutoChange(!absolutoCombinado) },
-                )
+            if (direccion == ResumenDireccion.TODAS) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Checkbox(
+                        checked = absolutoCombinado,
+                        onCheckedChange = onCategoriaAbsolutoChange,
+                    )
+                    Text(
+                        text = "Valor absoluto (entradas y salidas)",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onCategoriaAbsolutoChange(!absolutoCombinado) },
+                    )
+                }
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                if (!absolutoCombinado) {
+                if (direccion == ResumenDireccion.TODAS && !absolutoCombinado) {
                     OsnovaFilterChip(
                         label = "Salidas",
                         selected = categoriaDireccion == ResumenDireccion.SALIDA,
@@ -251,6 +332,7 @@ internal fun MovimientosResumenPanel(
                 PastelCategorias(
                     categorias = resumen.porCategoria,
                     catalogo = categorias,
+                    absoluto = absolutoCombinado,
                     currency = currency,
                     progreso = crecimiento.value,
                     seleccionada = categoriaSeleccionada,
@@ -263,7 +345,7 @@ internal fun MovimientosResumenPanel(
                         categoriaSeleccionada.direccion == categoria.direccion
                     BarraCategoria(
                         item = categoria,
-                        color = colorDeCategoria(categoria, categorias),
+                        color = colorDeCategoria(categoria, categorias, absolutoCombinado),
                         maximo = maximo,
                         progreso = crecimiento.value,
                         montoLabel = currency.format(categoria.monto),
@@ -550,70 +632,261 @@ private fun LeyendaPunto(color: Color, texto: String) {
 }
 
 @Composable
+private fun GraficaPeriodoAmpliadaDialog(
+    titulo: String,
+    periodos: List<MovimientoDia>,
+    progreso: Float,
+    direccion: ResumenDireccion,
+    absoluto: Boolean,
+    catalogo: List<MovimientoCategoria>,
+    currency: NumberFormat,
+    seleccionado: String?,
+    onBucketClick: (MovimientoDia) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(titulo, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Mantén pulsada una barra para ver montos · toca para filtrar.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Cerrar")
+                    }
+                }
+                if (absoluto && direccion == ResumenDireccion.TODAS) {
+                    LeyendaDireccion()
+                }
+                BarrasPorPeriodo(
+                    periodos = periodos,
+                    progreso = progreso,
+                    direccion = direccion,
+                    absoluto = absoluto,
+                    catalogo = catalogo,
+                    currency = currency,
+                    seleccionado = seleccionado,
+                    barHeight = 220.dp,
+                    showMontosArriba = true,
+                    onBucketClick = onBucketClick,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun BarrasPorPeriodo(
     periodos: List<MovimientoDia>,
     progreso: Float,
     direccion: ResumenDireccion,
+    absoluto: Boolean,
+    catalogo: List<MovimientoCategoria>,
+    currency: NumberFormat,
     seleccionado: String?,
+    barHeight: Dp,
+    showMontosArriba: Boolean,
     onBucketClick: (MovimientoDia) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val maximo = periodos.maxOf {
-        when (direccion) {
-            ResumenDireccion.ENTRADA -> it.entradas
-            ResumenDireccion.SALIDA -> it.salidas
-            ResumenDireccion.TODAS -> max(it.entradas, it.salidas)
+    val maximo = if (absoluto) {
+        periodos.maxOf {
+            when (direccion) {
+                ResumenDireccion.ENTRADA -> it.entradas
+                ResumenDireccion.SALIDA -> it.salidas
+                ResumenDireccion.TODAS -> max(it.entradas, it.salidas)
+            }
         }
+    } else {
+        periodos.maxOf { it.segmentos.sumOf { seg -> seg.monto } }
     }.coerceAtLeast(1.0)
+    val etiquetaAltura = 20.dp
+    val montoAltura = if (showMontosArriba) 36.dp else 0.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .height(112.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .height(barHeight + etiquetaAltura + montoAltura + 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         periodos.forEach { periodo ->
             val activo = seleccionado == periodo.fecha
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (activo) AzulOsnova.copy(alpha = 0.14f) else Color.Transparent,
-                    )
-                    .clickable(
-                        interactionSource = remember(periodo.fecha) { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        haptic.osnovaPress()
-                        onBucketClick(periodo)
+            val tooltipState = rememberTooltipState(isPersistent = true)
+            val detalle = remember(periodo, absoluto, direccion, currency) {
+                detalleMontosPeriodo(periodo, absoluto, direccion, currency)
+            }
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    TooltipAnchorPosition.Above,
+                ),
+                tooltip = {
+                    PlainTooltip {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 220.dp)
+                                .padding(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = periodo.etiqueta,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            detalle.forEach { linea ->
+                                Text(
+                                    text = linea,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
                     }
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                },
+                state = tooltipState,
             ) {
-                Row(
-                    modifier = Modifier.height(84.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.Bottom,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (activo) AzulOsnova.copy(alpha = 0.14f) else Color.Transparent,
+                        )
+                        .clickable(
+                            interactionSource = remember(periodo.fecha) {
+                                MutableInteractionSource()
+                            },
+                            indication = null,
+                        ) {
+                            haptic.osnovaPress()
+                            onBucketClick(periodo)
+                        }
+                        .padding(horizontal = 3.dp, vertical = 2.dp),
                 ) {
-                    if (direccion != ResumenDireccion.SALIDA) {
-                        BarraVertical(
-                            fraccion = (periodo.entradas / maximo).toFloat() * progreso,
-                            color = LimaSenal,
+                    if (showMontosArriba) {
+                        Text(
+                            text = montoResumenCorto(periodo, absoluto, direccion, currency),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .widthIn(min = 28.dp, max = 56.dp)
+                                .heightIn(min = montoAltura),
                         )
                     }
-                    if (direccion != ResumenDireccion.ENTRADA) {
-                        BarraVertical(
-                            fraccion = (periodo.salidas / maximo).toFloat() * progreso,
-                            color = Coral,
+                    if (absoluto) {
+                        Row(
+                            modifier = Modifier.height(barHeight),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            if (direccion != ResumenDireccion.SALIDA) {
+                                BarraVertical(
+                                    fraccion = (periodo.entradas / maximo).toFloat() * progreso,
+                                    color = LimaSenal,
+                                    barHeight = barHeight,
+                                    barWidth = if (showMontosArriba) 14.dp else 9.dp,
+                                )
+                            }
+                            if (direccion != ResumenDireccion.ENTRADA) {
+                                BarraVertical(
+                                    fraccion = (periodo.salidas / maximo).toFloat() * progreso,
+                                    color = Coral,
+                                    barHeight = barHeight,
+                                    barWidth = if (showMontosArriba) 14.dp else 9.dp,
+                                )
+                            }
+                        }
+                    } else {
+                        BarraApiladaPeriodo(
+                            segmentos = periodo.segmentos,
+                            maximo = maximo,
+                            progreso = progreso,
+                            catalogo = catalogo,
+                            barHeight = barHeight,
+                            barWidth = if (showMontosArriba) 18.dp else 14.dp,
                         )
                     }
+                    Text(
+                        text = periodo.etiqueta,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (activo) {
+                            AzulOsnova
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
                 }
-                Text(
-                    text = periodo.etiqueta,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (activo) AzulOsnova else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarraApiladaPeriodo(
+    segmentos: List<MovimientoPeriodoSegmento>,
+    maximo: Double,
+    progreso: Float,
+    catalogo: List<MovimientoCategoria>,
+    barHeight: Dp,
+    barWidth: Dp,
+) {
+    val total = segmentos.sumOf { it.monto }
+    val fraccionTotal = if (maximo <= 0.0 || total <= 0.0) {
+        0f
+    } else {
+        ((total / maximo).toFloat() * progreso).coerceIn(0f, 1f)
+    }
+    val alturaTotal = barHeight * fraccionTotal
+    Box(
+        modifier = Modifier
+            .width(barWidth)
+            .height(barHeight),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        if (fraccionTotal > 0f) {
+            Column(
+                modifier = Modifier
+                    .width(barWidth)
+                    .height(if (alturaTotal < 2.dp) 2.dp else alturaTotal)
+                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+            ) {
+                segmentos.forEach { segmento ->
+                    val peso = (segmento.monto / total).toFloat().coerceAtLeast(0.01f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(peso)
+                            .background(
+                                colorDeSegmento(segmento, catalogo, absoluto = false),
+                            ),
+                    )
+                }
             }
         }
     }
@@ -623,29 +896,81 @@ private fun BarrasPorPeriodo(
 private fun BarraVertical(
     fraccion: Float,
     color: Color,
+    barHeight: Dp,
+    barWidth: Dp,
 ) {
-    val altura = (84f * fraccion.coerceIn(0f, 1f)).dp
+    val altura = barHeight * fraccion.coerceIn(0f, 1f)
     Box(
         modifier = Modifier
-            .width(9.dp)
+            .width(barWidth)
             .height(if (altura < 2.dp && fraccion > 0f) 2.dp else altura)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
             .background(color),
     )
 }
 
+private fun detalleMontosPeriodo(
+    periodo: MovimientoDia,
+    absoluto: Boolean,
+    direccion: ResumenDireccion,
+    currency: NumberFormat,
+): List<String> {
+    if (absoluto) {
+        return buildList {
+            if (direccion != ResumenDireccion.SALIDA && periodo.entradas > 0.0) {
+                add("Entradas ${currency.format(periodo.entradas)}")
+            }
+            if (direccion != ResumenDireccion.ENTRADA && periodo.salidas > 0.0) {
+                add("Salidas ${currency.format(periodo.salidas)}")
+            }
+            if (isEmpty()) add("Sin movimientos")
+        }
+    }
+    if (periodo.segmentos.isEmpty()) return listOf("Sin movimientos")
+    return periodo.segmentos.map { seg ->
+        val sentido = if (seg.direccion == 1) "+" else "−"
+        "${seg.nombre}: $sentido${currency.format(seg.monto)}"
+    }
+}
+
+private fun montoResumenCorto(
+    periodo: MovimientoDia,
+    absoluto: Boolean,
+    direccion: ResumenDireccion,
+    currency: NumberFormat,
+): String {
+    if (absoluto) {
+        return when (direccion) {
+            ResumenDireccion.ENTRADA ->
+                if (periodo.entradas > 0.0) currency.format(periodo.entradas) else "—"
+            ResumenDireccion.SALIDA ->
+                if (periodo.salidas > 0.0) currency.format(periodo.salidas) else "—"
+            ResumenDireccion.TODAS -> {
+                val partes = buildList {
+                    if (periodo.entradas > 0.0) add("+${currency.format(periodo.entradas)}")
+                    if (periodo.salidas > 0.0) add("−${currency.format(periodo.salidas)}")
+                }
+                if (partes.isEmpty()) "—" else partes.joinToString("\n")
+            }
+        }
+    }
+    val total = periodo.segmentos.sumOf { it.monto }
+    return if (total > 0.0) currency.format(total) else "—"
+}
+
 @Composable
 private fun PastelCategorias(
     categorias: List<MovimientoCategoriaTotal>,
     catalogo: List<MovimientoCategoria>,
+    absoluto: Boolean,
     currency: NumberFormat,
     progreso: Float,
     seleccionada: ResumenCategoriaFiltro?,
     onCategoriaClick: (MovimientoCategoriaTotal) -> Unit,
 ) {
     val total = categorias.sumOf { it.monto }.coerceAtLeast(0.000_000_1)
-    val colores = remember(categorias, catalogo) {
-        categorias.map { colorDeCategoria(it, catalogo) }
+    val colores = remember(categorias, catalogo, absoluto) {
+        categorias.map { colorDeCategoria(it, catalogo, absoluto) }
     }
     val percentFormat = remember {
         NumberFormat.getPercentInstance(Locale("es", "MX")).apply {
@@ -811,7 +1136,25 @@ private fun BarraCategoria(
 private fun colorDeCategoria(
     item: MovimientoCategoriaTotal,
     catalogo: List<MovimientoCategoria>,
+    absoluto: Boolean,
 ): Color {
+    if (absoluto) {
+        return if (item.direccion == 1) LimaSenal else Coral
+    }
+    val hex = catalogo.firstOrNull {
+        it.nombre == item.nombre && it.direccion == item.direccion
+    }?.color
+    return parseCategoriaColor(hex)
+}
+
+private fun colorDeSegmento(
+    item: MovimientoPeriodoSegmento,
+    catalogo: List<MovimientoCategoria>,
+    absoluto: Boolean,
+): Color {
+    if (absoluto) {
+        return if (item.direccion == 1) LimaSenal else Coral
+    }
     val hex = catalogo.firstOrNull {
         it.nombre == item.nombre && it.direccion == item.direccion
     }?.color

@@ -14,6 +14,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import com.bogarabbad.finapp.data.local.repository.PlaneadosRepository
+import com.bogarabbad.finapp.data.local.repository.PresupuestosRepository
 import com.bogarabbad.finapp.data.settings.UiMode
 import com.bogarabbad.finapp.notifications.BitacoraNotificationHelper
 import com.bogarabbad.finapp.ui.AppViewModelFactory
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
             cuentasRepository = CuentasRepository(app.database),
             movimientosRepository = MovimientosRepository(app.database),
             diarioRepository = DiarioRepository(app.database),
+            planeadosRepository = PlaneadosRepository(app.database),
+            presupuestosRepository = PresupuestosRepository(app.database),
             appSettings = app.appSettings,
         )
 

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
+import com.bogarabbad.finapp.data.local.repository.PlaneadosRepository
+import com.bogarabbad.finapp.data.local.repository.PresupuestosRepository
 import com.bogarabbad.finapp.data.settings.AppSettings
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
 import com.bogarabbad.finapp.ui.cuentas.AgrupacionesCuentasViewModel
@@ -15,12 +17,16 @@ import com.bogarabbad.finapp.ui.home.HomeViewModel
 import com.bogarabbad.finapp.ui.movimientos.CategoriasMovimientosViewModel
 import com.bogarabbad.finapp.ui.movimientos.MovimientosDashboardViewModel
 import com.bogarabbad.finapp.ui.movimientos.MovimientosViewModel
+import com.bogarabbad.finapp.ui.movimientos.PlaneadosViewModel
 import com.bogarabbad.finapp.ui.movimientos.TransferenciasViewModel
+import com.bogarabbad.finapp.ui.presupuestos.PresupuestosViewModel
 
 class AppViewModelFactory(
     private val cuentasRepository: CuentasRepository,
     private val movimientosRepository: MovimientosRepository,
     private val diarioRepository: DiarioRepository,
+    private val planeadosRepository: PlaneadosRepository,
+    private val presupuestosRepository: PresupuestosRepository,
     private val appSettings: AppSettings,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
@@ -53,6 +59,12 @@ class AppViewModelFactory(
             }
             modelClass.isAssignableFrom(CategoriasMovimientosViewModel::class.java) -> {
                 CategoriasMovimientosViewModel(movimientosRepository) as T
+            }
+            modelClass.isAssignableFrom(PlaneadosViewModel::class.java) -> {
+                PlaneadosViewModel(planeadosRepository) as T
+            }
+            modelClass.isAssignableFrom(PresupuestosViewModel::class.java) -> {
+                PresupuestosViewModel(presupuestosRepository, planeadosRepository) as T
             }
             modelClass.isAssignableFrom(ConfiguracionViewModel::class.java) -> {
                 ConfiguracionViewModel(appSettings) as T

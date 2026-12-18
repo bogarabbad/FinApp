@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ fun OsnovaCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(12.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(6.dp),
+    borderColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     OsnovaCardSurface(
@@ -33,6 +35,7 @@ fun OsnovaCard(
         modifier = modifier,
         contentPadding = contentPadding,
         verticalArrangement = verticalArrangement,
+        borderColor = borderColor,
         content = content,
     )
 }
@@ -44,6 +47,7 @@ fun OsnovaPressableCard(
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
+    borderColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     OsnovaCardSurface(
@@ -52,6 +56,7 @@ fun OsnovaPressableCard(
         enabled = enabled,
         contentPadding = contentPadding,
         verticalArrangement = verticalArrangement,
+        borderColor = borderColor,
         content = content,
     )
 }
@@ -63,10 +68,15 @@ private fun OsnovaCardSurface(
     enabled: Boolean = true,
     contentPadding: PaddingValues,
     verticalArrangement: Arrangement.Vertical,
+    borderColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.small
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+    val border = BorderStroke(
+        width = if (borderColor != null) 1.5.dp else 1.dp,
+        color = borderColor
+            ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+    )
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
     val contentColor = MaterialTheme.colorScheme.onSurface
     if (onClick == null) {
