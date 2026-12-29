@@ -112,6 +112,12 @@ class FinAppDatabase private constructor(
         )
     }
 
+    /** Reaplica triggers/vistas de kardex y seeds idempotentes. */
+    fun reapplyRulesAndSeed(db: SQLiteDatabase) {
+        executeAsset(db, ACCOUNTING_RULES_SCRIPT)
+        executeAsset(db, SEED_SCRIPT)
+    }
+
     private fun executeAsset(db: SQLiteDatabase, assetPath: String) {
         appContext.assets.open(assetPath).use { stream ->
             SqlScriptRunner.execute(db, stream)

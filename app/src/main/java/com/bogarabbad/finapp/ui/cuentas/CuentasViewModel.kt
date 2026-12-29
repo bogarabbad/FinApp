@@ -18,7 +18,7 @@ data class CuentasUiState(
 ) {
     val saldoNeto: Double get() = items.sumOf { it.monto }
     val saldoDisponible: Double
-        get() = items.filter { it.esSaldoDisponible }.sumOf { it.monto }
+        get() = items.filter { it.esSaldoDisponible }.sumOf { it.saldoDisponibleNeto }
     val cuentasDisponibles: Int
         get() = items.count { it.esSaldoDisponible }
 }

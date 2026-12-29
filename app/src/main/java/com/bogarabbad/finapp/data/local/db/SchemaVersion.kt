@@ -23,6 +23,8 @@ package com.bogarabbad.finapp.data.local.db
  * 5. Actualizar `init.sql` al esquema completo más reciente (instalaciones nuevas).
  * 6. Añadir `assets/db/migrations/00N_descripcion.sql` e incrementar [CURRENT] a N.
  * 7. No soportar downgrade ([FinAppDatabase.onDowngrade] falla a propósito).
+ * 8. Actualizar el respaldo (`data/backup`) para exportar tablas/columnas nuevas
+ *    y para que un ZIP de esquema anterior siga importándose.
  *
  * El upgrade corre en una sola transacción: si falla, no se confirma la versión
  * nueva y SQLite revierte los cambios de esa actualización.

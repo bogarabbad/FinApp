@@ -110,6 +110,10 @@ class CuentasRepository(
             saldoDao.listByCuenta(cuentaId)
         }
 
+    suspend fun listSaldosPendientes(): List<CuentaSaldo> = withContext(Dispatchers.IO) {
+        saldoDao.listPendientes()
+    }
+
     suspend fun saveSaldo(saldo: CuentaSaldo): Long = withContext(Dispatchers.IO) {
         require(saldo.cuentaId > 0L) { "La cuenta es obligatoria" }
         require(saldo.estatusId > 0L) { "El estatus es obligatorio" }

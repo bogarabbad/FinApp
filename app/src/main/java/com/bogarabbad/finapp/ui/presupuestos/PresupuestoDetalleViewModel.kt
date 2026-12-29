@@ -41,7 +41,11 @@ class PresupuestoDetalleViewModel(
                 val presupuesto = presupuestosRepository.get(presupuestoId)
                     ?: error("No se encontró el presupuesto")
                 val disponibles = cuentasRepository.listCuentas().filter { it.esSaldoDisponible }
-                Triple(presupuesto, disponibles.sumOf { it.monto }, disponibles.size)
+                Triple(
+                    presupuesto,
+                    disponibles.sumOf { it.saldoDisponibleNeto },
+                    disponibles.size,
+                )
             }.onSuccess { (presupuesto, disponibleHoy, cuentas) ->
                 _uiState.update {
                     it.copy(

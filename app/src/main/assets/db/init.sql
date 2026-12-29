@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS CATEGORIAS_CUENTAS (
 -- ES_PRINCIPAL: como máximo una cuenta principal por USUARIO_ID (índice único parcial).
 -- La cuenta principal será el ancla del registro rápido de movimientos en Inicio.
 -- PERMITE_NEGATIVOS: si es 0, la app bloquea movimientos que dejarían MONTO < 0.
--- ES_SALDO_DISPONIBLE: si es 1, el MONTO entra en el total «Saldo disponible».
+-- ES_SALDO_DISPONIBLE: si es 1, el saldo disponible neto entra en el total
+-- «Saldo disponible». Neto = MONTO − apartados pendientes de salida.
 CREATE TABLE IF NOT EXISTS CUENTAS (
     ID INTEGER PRIMARY KEY AUTOINCREMENT,
     USUARIO_ID INTEGER NOT NULL DEFAULT 0,
@@ -100,9 +101,10 @@ CREATE TABLE IF NOT EXISTS MOVIMIENTO (
         ON DELETE RESTRICT
 );
 
--- Saldos en proceso / pendientes de aplicar sobre una cuenta.
+-- Saldos en proceso / apartados pendientes de aplicar sobre una cuenta.
 -- Está AFECTADO cuando MOVIMIENTO IS NOT NULL (ver vista V_CUENTAS_SALDOS).
 -- Hasta afectarse no altera CUENTAS.MONTO; el movimiento del kardex sí lo hace.
+-- Los pendientes con estatus de salida restan del saldo disponible de la cuenta.
 CREATE TABLE IF NOT EXISTS CUENTAS_SALDOS (
     ID INTEGER PRIMARY KEY AUTOINCREMENT,
     USUARIO_ID INTEGER NOT NULL DEFAULT 0,

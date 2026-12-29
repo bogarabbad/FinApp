@@ -12,6 +12,7 @@ import com.bogarabbad.finapp.data.local.model.CuentaMetricasConcepto
 import com.bogarabbad.finapp.data.local.model.CuentaMetricasDia
 import com.bogarabbad.finapp.data.local.model.CuentaSaldo
 import com.bogarabbad.finapp.data.local.model.CuentaSaldoEstatus
+import com.bogarabbad.finapp.data.local.model.montoApartadoPendiente
 import com.bogarabbad.finapp.data.local.model.GuardarTransferencia
 import com.bogarabbad.finapp.data.local.model.Movimiento
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
@@ -38,6 +39,7 @@ data class CuentaDetalleUiState(
     val permiteNegativos: Boolean = true,
     val esSaldoDisponible: Boolean = true,
     val monto: Double = 0.0,
+    val montoApartado: Double = 0.0,
     val categorias: List<CategoriaCuenta> = emptyList(),
     val cuentas: List<Cuenta> = emptyList(),
     val movimientoCategorias: List<MovimientoCategoria> = emptyList(),
@@ -63,6 +65,9 @@ data class CuentaDetalleUiState(
 ) {
     val isNew: Boolean get() = cuentaId == 0L
 
+    /** Saldo contable menos apartados y pagos pendientes de esta cuenta. */
+    val saldoDisponibleNeto: Double get() = monto - montoApartado
+
     val canSave: Boolean
         get() = clave.isNotBlank() &&
             nombre.isNotBlank() &&
@@ -72,12 +77,11 @@ data class CuentaDetalleUiState(
             !isSaldoBusy
 
     val canAjustarSaldo: Boolean
-        get() = !isNew &&
-            !isLoading &&
-            !isSaving &&
-            !isAdjusting &&
-            !isSaldoBusy &&
-            (ajusteSaldo.replace(',', '.').toDoubleOrNull() != null)
+        get() {
+            if (isNew || isLoading || isSaving || isAdjusting || isSaldoBusy) return false
+            val objetivo = ajusteSaldo.replace(',', '.').toDoubleOrNull() ?: return false
+            return abs(objetivo - monto) >= 0.000_000_1
+        }
 
     /** Kardex sin traspasos: no deben inflar ingresos ni egresos. */
     private val kardexOperativo: List<CuentaKardexLinea>
@@ -360,6 +364,7 @@ class CuentaDetalleViewModel(
                             true
                         },
                         monto = data.cuenta.monto,
+                        montoApartado = data.saldos.montoApartadoPendiente(),
                         categorias = data.categorias,
                         cuentas = data.cuentas,
                         movimientoCategorias = data.movimientoCategorias,
@@ -479,11 +484,12 @@ class CuentaDetalleViewModel(
                 _uiState.update {
                     it.copy(
                         saldos = saldos,
+                        montoApartado = saldos.montoApartadoPendiente(),
                         showSaldoEditor = false,
                         editingSaldo = null,
                         isSaldoBusy = false,
                         dataChanged = true,
-                        successMessage = "Saldo en proceso guardado",
+                        successMessage = "Apartado guardado",
                     )
                 }
             }.onFailure { error ->
@@ -507,9 +513,10 @@ class CuentaDetalleViewModel(
                 _uiState.update {
                     it.copy(
                         saldos = saldos,
+                        montoApartado = saldos.montoApartadoPendiente(),
                         isSaldoBusy = false,
                         dataChanged = true,
-                        successMessage = "Saldo eliminado",
+                        successMessage = "Apartado eliminado",
                     )
                 }
             }.onFailure { error ->
@@ -537,12 +544,13 @@ class CuentaDetalleViewModel(
                 _uiState.update {
                     it.copy(
                         monto = cuenta.monto,
+                        montoApartado = saldos.montoApartadoPendiente(),
                         ajusteSaldo = formatMontoInput(cuenta.monto),
                         kardex = kardex,
                         saldos = saldos,
                         isSaldoBusy = false,
                         dataChanged = true,
-                        successMessage = "Saldo afectado al kardex",
+                        successMessage = "Apartado afectado al kardex",
                     )
                 }
             }.onFailure { error ->

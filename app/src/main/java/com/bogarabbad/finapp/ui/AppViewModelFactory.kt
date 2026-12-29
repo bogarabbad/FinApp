@@ -2,6 +2,7 @@ package com.bogarabbad.finapp.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.bogarabbad.finapp.data.backup.BackupRepository
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
@@ -10,6 +11,7 @@ import com.bogarabbad.finapp.data.local.repository.PresupuestosRepository
 import com.bogarabbad.finapp.data.settings.AppSettings
 import com.bogarabbad.finapp.ui.configuracion.ConfiguracionViewModel
 import com.bogarabbad.finapp.ui.cuentas.AgrupacionesCuentasViewModel
+import com.bogarabbad.finapp.ui.cuentas.ApartadosViewModel
 import com.bogarabbad.finapp.ui.cuentas.CategoriasCuentasViewModel
 import com.bogarabbad.finapp.ui.cuentas.CuentasViewModel
 import com.bogarabbad.finapp.ui.diario.DiarioViewModel
@@ -28,6 +30,7 @@ class AppViewModelFactory(
     private val planeadosRepository: PlaneadosRepository,
     private val presupuestosRepository: PresupuestosRepository,
     private val appSettings: AppSettings,
+    private val backupRepository: BackupRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -43,6 +46,9 @@ class AppViewModelFactory(
             }
             modelClass.isAssignableFrom(AgrupacionesCuentasViewModel::class.java) -> {
                 AgrupacionesCuentasViewModel(cuentasRepository) as T
+            }
+            modelClass.isAssignableFrom(ApartadosViewModel::class.java) -> {
+                ApartadosViewModel(cuentasRepository) as T
             }
             modelClass.isAssignableFrom(MovimientosViewModel::class.java) -> {
                 MovimientosViewModel(movimientosRepository, cuentasRepository) as T
@@ -67,7 +73,7 @@ class AppViewModelFactory(
                 PresupuestosViewModel(presupuestosRepository, planeadosRepository) as T
             }
             modelClass.isAssignableFrom(ConfiguracionViewModel::class.java) -> {
-                ConfiguracionViewModel(appSettings) as T
+                ConfiguracionViewModel(appSettings, backupRepository) as T
             }
             modelClass.isAssignableFrom(DiarioViewModel::class.java) -> {
                 DiarioViewModel(diarioRepository) as T

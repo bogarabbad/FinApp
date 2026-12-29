@@ -30,4 +30,12 @@ data class CuentaSaldo(
     val actualizadoEn: String? = null,
 ) {
     val afectado: Boolean get() = movimientoId != null
+
+    /** Pendiente de salida: reserva dinero de la cuenta hasta afectarlo o eliminarlo. */
+    val reservaSaldo: Boolean
+        get() = !afectado && (estatusDireccion ?: 0) < 0
 }
+
+/** Total apartado pendiente de una lista de saldos en proceso. */
+fun List<CuentaSaldo>.montoApartadoPendiente(): Double =
+    filter { it.reservaSaldo }.sumOf { it.monto }

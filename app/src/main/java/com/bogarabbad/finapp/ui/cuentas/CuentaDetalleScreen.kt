@@ -98,6 +98,8 @@ fun CuentaDetalleScreen(
         NumberFormat.getCurrencyInstance(Locale("es", "MX"))
     }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var pendingAfectar by remember { mutableStateOf<CuentaSaldo?>(null) }
+    var pendingAjuste by remember { mutableStateOf(false) }
     val tabs = CuentaDetalleTab.entries
 
     LaunchedEffect(state.saved) {
@@ -165,8 +167,10 @@ fun CuentaDetalleScreen(
                             onPermiteNegativosChange = viewModel::setPermiteNegativos,
                             onEsSaldoDisponibleChange = viewModel::setEsSaldoDisponible,
                             onAjusteSaldoChange = viewModel::setAjusteSaldo,
-                            onAjusteDescripcionChange = viewModel::setAjusteDescripcion,
-                            onAjustarSaldo = viewModel::ajustarSaldo,
+                            onAjustarSaldo = {
+                                viewModel.setAjusteDescripcion("")
+                                pendingAjuste = true
+                            },
                             onSave = viewModel::save,
                             onCancel = onBack,
                         )
@@ -197,6 +201,11 @@ fun CuentaDetalleScreen(
                                     currency = currency,
                                     viewModel = viewModel,
                                     onBack = onBack,
+                                    onAfectar = { pendingAfectar = it },
+                                    onAjustarSaldo = {
+                                        viewModel.setAjusteDescripcion("")
+                                        pendingAjuste = true
+                                    },
                                 )
                             }
                             CuentaDetalleTab.Movimientos -> {
@@ -253,6 +262,77 @@ fun CuentaDetalleScreen(
         )
     }
 
+    if (pendingAjuste) {
+        val objetivo = state.ajusteSaldo.replace(',', '.').toDoubleOrNull()
+        val diferencia = objetivo?.let { it - state.monto }
+        AlertDialog(
+            onDismissRequest = { if (!state.isAdjusting) pendingAjuste = false },
+            title = { Text("Ajustar saldo") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        if (diferencia != null && abs(diferencia) >= 0.000_000_1) {
+                            val sentido = if (diferencia > 0) "entrada" else "salida"
+                            "Se registrará una $sentido de ${currency.format(abs(diferencia))} " +
+                                "para dejar el saldo contable en ${currency.format(objetivo)}."
+                        } else {
+                            "El saldo objetivo debe ser distinto al saldo contable actual."
+                        },
+                    )
+                    OutlinedTextField(
+                        value = state.ajusteDescripcion,
+                        onValueChange = viewModel::setAjusteDescripcion,
+                        label = { Text("Concepto del ajuste (opcional)") },
+                        singleLine = true,
+                        enabled = !state.isAdjusting,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.ajustarSaldo()
+                        pendingAjuste = false
+                    },
+                    enabled = state.canAjustarSaldo,
+                ) { Text("Ajustar") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingAjuste = false },
+                    enabled = !state.isAdjusting,
+                ) { Text("Cancelar") }
+            },
+        )
+    }
+
+    pendingAfectar?.let { saldo ->
+        val sentido = if (saldo.estatusDireccion == 1) "entrada" else "salida"
+        AlertDialog(
+            onDismissRequest = { pendingAfectar = null },
+            title = { Text("Afectar apartado") },
+            text = {
+                Text(
+                    "Se registrará una $sentido de ${currency.format(saldo.monto)} " +
+                        "en el kardex de esta cuenta. El saldo contable cambiará.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.afectarSaldo(saldo)
+                        pendingAfectar = null
+                    },
+                    enabled = !state.isSaldoBusy,
+                ) { Text("Afectar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAfectar = null }) { Text("Cancelar") }
+            },
+        )
+    }
+
     if (state.errorMessage != null) {
         AlertDialog(
             onDismissRequest = viewModel::clearError,
@@ -287,17 +367,17 @@ private fun SaldosEnProcesoHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Saldos en proceso",
+                text = "Apartados",
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = "Apartados pendientes. Al afectarlos se registran en el kardex.",
+                text = "Reserva dinero para un pago futuro. Resta del saldo disponible hasta afectarlo al kardex.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = onAdd, enabled = enabled) {
-            Icon(Icons.Default.Add, contentDescription = "Agregar saldo")
+            Icon(Icons.Default.Add, contentDescription = "Agregar apartado")
         }
     }
 }
@@ -441,7 +521,7 @@ private fun CuentaSaldoEditorDialog(
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = {
-            Text(if (initial.id == 0L) "Nuevo saldo en proceso" else "Editar saldo")
+            Text(if (initial.id == 0L) "Nuevo apartado" else "Editar apartado")
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -527,7 +607,6 @@ private fun CuentaDetalleForm(
     onPermiteNegativosChange: (Boolean) -> Unit,
     onEsSaldoDisponibleChange: (Boolean) -> Unit,
     onAjusteSaldoChange: (String) -> Unit,
-    onAjusteDescripcionChange: (String) -> Unit,
     onAjustarSaldo: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
@@ -537,80 +616,69 @@ private fun CuentaDetalleForm(
         .firstOrNull { it.id == state.categoriaId }
         ?.clave
         ?: "Sin tipo"
-    val ajusteObjetivo = state.ajusteSaldo.replace(',', '.').toDoubleOrNull()
-    val ajusteDiferencia = ajusteObjetivo?.let { it - state.monto }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (montoLabel != null) {
             Text(
-                text = "Saldo contable",
+                text = "Saldo disponible",
                 style = MaterialTheme.typography.labelLarge,
             )
             Text(
-                text = montoLabel,
+                text = currency.format(state.saldoDisponibleNeto),
                 style = OsnovaType.figureLarge,
-                color = if (state.monto < 0.0) {
+                color = if (state.saldoDisponibleNeto < 0.0) {
                     MaterialTheme.colorScheme.error
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
             )
             Text(
-                text = "El saldo no se edita manualmente; se actualiza con los movimientos del kardex.",
+                text = "Saldo contable",
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                text = currency.format(state.monto),
+                style = OsnovaType.figure,
+                color = if (state.monto < 0.0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            if (state.montoApartado > 0.0) {
+                Text(
+                    text = "Apartado ${currency.format(state.montoApartado)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = "El disponible es el saldo contable menos los apartados pendientes. El contable se actualiza con el kardex.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Ajuste de saldo",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = "Indica el saldo deseado. Se generará un movimiento de entrada o salida por la diferencia.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = state.ajusteSaldo,
-                onValueChange = onAjusteSaldoChange,
-                label = { Text("Saldo objetivo") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.ajusteDescripcion,
-                onValueChange = onAjusteDescripcionChange,
-                label = { Text("Concepto del ajuste (opcional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (ajusteDiferencia != null && abs(ajusteDiferencia) >= 0.000_000_1) {
-                val esEntrada = ajusteDiferencia > 0
-                Text(
-                    text = buildString {
-                        append("Se registrará una ")
-                        append(if (esEntrada) "entrada" else "salida")
-                        append(" de ")
-                        append(currency.format(abs(ajusteDiferencia)))
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (esEntrada) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = state.ajusteSaldo,
+                    onValueChange = onAjusteSaldoChange,
+                    label = { Text("Saldo objetivo") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+                OsnovaButton(
+                    text = "Ajustar",
+                    onClick = onAjustarSaldo,
+                    enabled = state.canAjustarSaldo,
+                    loading = state.isAdjusting,
+                    style = OsnovaButtonStyle.Secondary,
                 )
             }
-            OsnovaButton(
-                text = "Ajustar saldo",
-                onClick = onAjustarSaldo,
-                enabled = state.canAjustarSaldo,
-                loading = state.isAdjusting,
-                style = OsnovaButtonStyle.Secondary,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
 
         OutlinedTextField(
@@ -730,7 +798,7 @@ private fun CuentaDetalleForm(
             )
         }
         Text(
-            text = "Suma el saldo contable de esta cuenta al total que tienes disponible para mover.",
+            text = "Suma el saldo disponible de esta cuenta (contable menos apartados) al total disponible.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -758,6 +826,8 @@ private fun CuentaTabContent(
     currency: NumberFormat,
     viewModel: CuentaDetalleViewModel,
     onBack: () -> Unit,
+    onAfectar: (CuentaSaldo) -> Unit,
+    onAjustarSaldo: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -782,8 +852,7 @@ private fun CuentaTabContent(
                 onPermiteNegativosChange = viewModel::setPermiteNegativos,
                 onEsSaldoDisponibleChange = viewModel::setEsSaldoDisponible,
                 onAjusteSaldoChange = viewModel::setAjusteSaldo,
-                onAjusteDescripcionChange = viewModel::setAjusteDescripcion,
-                onAjustarSaldo = viewModel::ajustarSaldo,
+                onAjustarSaldo = onAjustarSaldo,
                 onSave = viewModel::save,
                 onCancel = onBack,
             )
@@ -799,7 +868,7 @@ private fun CuentaTabContent(
             item {
                 OsnovaEmptyState(
                     title = "Sin apartados",
-                    message = "No hay saldos en proceso para esta cuenta.",
+                    message = "Aparta una cantidad para un pago futuro. El saldo disponible bajará en ese monto.",
                 )
             }
         } else {
@@ -813,7 +882,7 @@ private fun CuentaTabContent(
                     montoLabel = currency.format(saldo.monto),
                     busy = state.isSaldoBusy,
                     onEdit = { viewModel.startEditSaldo(saldo) },
-                    onAfectar = { viewModel.afectarSaldo(saldo) },
+                    onAfectar = { onAfectar(saldo) },
                     onDelete = { viewModel.deleteSaldo(saldo) },
                 )
             }

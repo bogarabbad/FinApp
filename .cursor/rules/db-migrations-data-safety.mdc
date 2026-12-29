@@ -28,3 +28,5 @@ Desde `SchemaVersion.PRODUCTION_BASELINE` (v11) hay datos productivos en disposi
 - Pregunta: ¿una instalación en v11 conserva todas las cuentas, movimientos y
   categorías del usuario tras el upgrade?
 - Si la respuesta no es un sí claro, rediseña la migración.
+- El mismo cambio debe mantener el export completo y la importación de
+  respaldos anteriores (ver `backup-export-compat.mdc`).

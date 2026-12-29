@@ -41,7 +41,7 @@ fun <T> CrudListScaffold(
     isLoading: Boolean,
     errorMessage: String?,
     onClearError: () -> Unit,
-    onAddClick: () -> Unit,
+    onAddClick: (() -> Unit)? = null,
     emptyMessage: String,
     itemKey: (T) -> Any,
     onRefresh: () -> Unit,
@@ -81,7 +81,7 @@ fun <T> CrudListScaffold(
                                 title = emptyTitle,
                                 message = emptyMessage,
                                 icon = emptyIcon,
-                                actionLabel = emptyActionLabel,
+                                actionLabel = if (onAddClick != null) emptyActionLabel else null,
                                 onAction = onAddClick,
                             )
                         }
@@ -136,7 +136,7 @@ fun <T> CrudListScaffold(
             }
         }
 
-        if (!(isLoading && items.isEmpty())) {
+        if (onAddClick != null && !(isLoading && items.isEmpty())) {
             FloatingActionButton(
                 onClick = {
                     haptic.osnovaPress()

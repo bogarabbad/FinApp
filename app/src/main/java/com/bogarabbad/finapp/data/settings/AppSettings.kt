@@ -30,6 +30,30 @@ class AppSettings(
     val dashboardCategoriasExcluidasPersonalizado: Boolean
         get() = prefs.getBoolean(KEY_DASHBOARD_CATS_EXCLUIDAS_CUSTOM, false)
 
+    fun snapshot(): AppSettingsSnapshot {
+        return AppSettingsSnapshot(
+            uiMode = _uiMode.value,
+            dashboardCategoriasExcluidasPersonalizado = dashboardCategoriasExcluidasPersonalizado,
+            dashboardCategoriasExcluidasIds = _dashboardCategoriasExcluidasIds.value,
+        )
+    }
+
+    fun restore(snapshot: AppSettingsSnapshot) {
+        prefs.edit()
+            .putString(KEY_UI_MODE, snapshot.uiMode.name)
+            .putBoolean(
+                KEY_DASHBOARD_CATS_EXCLUIDAS_CUSTOM,
+                snapshot.dashboardCategoriasExcluidasPersonalizado,
+            )
+            .putString(
+                KEY_DASHBOARD_CATS_EXCLUIDAS,
+                snapshot.dashboardCategoriasExcluidasIds.sorted().joinToString(","),
+            )
+            .apply()
+        _uiMode.value = snapshot.uiMode
+        _dashboardCategoriasExcluidasIds.value = snapshot.dashboardCategoriasExcluidasIds
+    }
+
     fun setUiMode(mode: UiMode) {
         prefs.edit().putString(KEY_UI_MODE, mode.name).apply()
         _uiMode.value = mode
@@ -87,3 +111,9 @@ class AppSettings(
             "dashboard_chart_categorias_excluidas_custom"
     }
 }
+
+data class AppSettingsSnapshot(
+    val uiMode: UiMode,
+    val dashboardCategoriasExcluidasPersonalizado: Boolean,
+    val dashboardCategoriasExcluidasIds: Set<Long>,
+)

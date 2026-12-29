@@ -1,0 +1,38 @@
+---
+description: Respaldo completo y importación retrocompatible ante cambios de esquema
+globs: "**/assets/db/**,**/data/local/db/**,**/data/backup/**,**/data/settings/**"
+alwaysApply: true
+---
+
+# Respaldo completo e importación retrocompatible (FinApp)
+
+El ZIP de Ajustes es la copia que el usuario recarga y analiza en la PC.
+Un cambio de esquema **no** puede dejar fuera datos ni romper respaldos viejos.
+
+## Exportar todo
+
+1. `respaldo.json` incluye **todas** las tablas de usuario y **todas** sus columnas
+   (`SELECT *`). No omitas campos “internos” (`USUARIO_ID`, `SINCRONIZADO`,
+   timestamps, flags) ni tablas nuevas.
+2. Si agregas tabla, columna, preferencia o CSV de analítica, actualiza en el
+   mismo cambio: `BackupTables`, export/import, `BackupAnalytics`, `LEEME.txt`
+   y tests. El JSON crudo en `analitica/tablas/` cubre el detalle aunque el CSV
+   denormalizado aún no tenga el campo.
+3. Pregunta de control: ¿un export hecho después de esta migración conserva
+   cada fila y cada columna que existía antes, más lo nuevo?
+
+## Importar hacia atrás
+
+1. Un respaldo con `schemaVersion` ≤ `SchemaVersion.CURRENT` debe cargar.
+   Tablas o columnas ausentes se tratan como vacías / `DEFAULT` de la migración.
+2. Un respaldo más nuevo que la app se rechaza; no intentes adivinar el esquema.
+3. Columnas extra desconocidas se ignoran; no abortes por un campo de más.
+4. Conserva IDs y FKs. Tras restaurar, reaplica seeds y reglas de kardex.
+5. Sube `formatVersion` solo si el JSON deja de ser legible; entonces el
+   importador debe seguir leyendo las versiones anteriores.
+
+## Prohibido
+
+- Exportar solo lo que muestra la UI.
+- Romper la carga de un ZIP generado por una versión anterior de FinApp.
+- Pedir al usuario que reexporte a mano para “adaptar” un respaldo viejo.

@@ -105,7 +105,9 @@ fun CuentasScreen(
         ) { item ->
             CuentaRow(
                 item = item,
-                montoLabel = currency.format(item.monto),
+                disponibleLabel = currency.format(item.saldoDisponibleNeto),
+                contableLabel = currency.format(item.monto),
+                apartadoLabel = currency.format(item.montoApartado),
                 canDelete = !SeedData.isProtectedCuenta(item.id),
                 onClick = {
                     detalleLauncher.launch(CuentaDetalleActivity.intent(context, item.id))
@@ -146,12 +148,12 @@ private fun SaldoNetoCuentas(
     modifier: Modifier = Modifier,
 ) {
     val detalleDisponible = when (disponibles) {
-        1 -> "1 cuenta disponible"
-        else -> "$disponibles cuentas disponibles"
+        1 -> "1 cuenta · menos apartados"
+        else -> "$disponibles cuentas · menos apartados"
     }
     val detalleNeto = when (cuentas) {
-        1 -> "Contable · 1 cuenta"
-        else -> "Contable · $cuentas cuentas"
+        1 -> "Saldo contable · 1 cuenta"
+        else -> "Saldo contable · $cuentas cuentas"
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -219,7 +221,9 @@ private fun SaldoNetoCuentas(
 @Composable
 private fun CuentaRow(
     item: Cuenta,
-    montoLabel: String,
+    disponibleLabel: String,
+    contableLabel: String,
+    apartadoLabel: String,
     canDelete: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
@@ -236,6 +240,10 @@ private fun CuentaRow(
                         append(item.nombre)
                         if (item.esPrincipal) append(" · Principal")
                         if (item.esSaldoDisponible) append(" · Disponible")
+                        if (item.montoApartado > 0.0) {
+                            append(" · Apartado ")
+                            append(apartadoLabel)
+                        }
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
@@ -254,7 +262,17 @@ private fun CuentaRow(
                     maxLines = 1,
                 )
             }
-            OsnovaAmount(text = montoLabel, tone = amountToneForSaldo(item.monto))
+            Column(horizontalAlignment = Alignment.End) {
+                OsnovaAmount(
+                    text = disponibleLabel,
+                    tone = amountToneForSaldo(item.saldoDisponibleNeto),
+                )
+                Text(
+                    text = "Contable $contableLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (canDelete) {
                 IconButton(onClick = {
                     haptic.osnovaPress()

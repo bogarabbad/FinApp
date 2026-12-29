@@ -30,7 +30,7 @@ data class AgrupacionesCuentasUiState(
     val refreshNonce: Int = 0,
 ) {
     val saldoDisponible: Double
-        get() = cuentas.filter { it.esSaldoDisponible }.sumOf { it.monto }
+        get() = cuentas.filter { it.esSaldoDisponible }.sumOf { it.saldoDisponibleNeto }
 
     val totalAgrupaciones: Double
         get() = agrupaciones.sumOf { it.total }

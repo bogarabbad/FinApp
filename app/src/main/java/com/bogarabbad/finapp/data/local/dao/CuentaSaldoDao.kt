@@ -39,6 +39,28 @@ class CuentaSaldoDao(
         }
     }
 
+    /** Saldos en proceso pendientes (aún no afectados), de todas las cuentas. */
+    fun listPendientes(usuarioId: Long = LocalUsuario.ID): List<CuentaSaldo> {
+        db.rawQuery(
+            """
+            SELECT
+                s.ID, s.USUARIO_ID, s.CUENTA, s.ESTATUS, s.MONTO, s.DESCRIPCION,
+                s.MOVIMIENTO, s.CREADO_EN, s.ACTUALIZADO_EN,
+                e.CLAVE AS ESTATUS_CLAVE, e.NOMBRE AS ESTATUS_NOMBRE,
+                e.DIRECCION AS ESTATUS_DIRECCION
+            FROM CUENTAS_SALDOS s
+            INNER JOIN CUENTAS_SALDOS_ESTATUS e ON e.ID = s.ESTATUS
+            WHERE s.USUARIO_ID = ? AND s.MOVIMIENTO IS NULL
+            ORDER BY s.CREADO_EN DESC, s.ID DESC
+            """.trimIndent(),
+            arrayOf(usuarioId.toString()),
+        ).use { cursor ->
+            return buildList {
+                while (cursor.moveToNext()) add(cursor.toSaldo())
+            }
+        }
+    }
+
     fun getById(id: Long, usuarioId: Long = LocalUsuario.ID): CuentaSaldo? {
         db.rawQuery(
             """

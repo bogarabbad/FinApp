@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bogarabbad.finapp.ui.AppViewModelFactory
-import com.bogarabbad.finapp.ui.components.OsnovaEmptyState
 import com.bogarabbad.finapp.ui.components.OsnovaTabRow
 
 private enum class CuentasTab(val label: String) {
@@ -36,7 +35,6 @@ fun CuentasModuleScreen(
             tabs = tabs.map { it.label },
             selectedIndex = selectedTab,
             onSelect = { selectedTab = it },
-            tabEnabled = { index -> tabs[index] != CuentasTab.Apartados },
         )
         AnimatedContent(
             targetState = tabs[selectedTab],
@@ -58,10 +56,8 @@ fun CuentasModuleScreen(
                     CategoriasCuentasScreen(viewModel = viewModel)
                 }
                 CuentasTab.Apartados -> {
-                    OsnovaEmptyState(
-                        title = "Apartados",
-                        message = "Los saldos en proceso viven en el detalle de cada cuenta.",
-                    )
+                    val viewModel: ApartadosViewModel = viewModel(factory = viewModelFactory)
+                    ApartadosScreen(viewModel = viewModel)
                 }
             }
         }

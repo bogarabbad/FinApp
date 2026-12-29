@@ -19,7 +19,8 @@ class CuentaDao(
                 c.ID, c.USUARIO_ID, c.CLAVE, c.NOMBRE, c.DESCRIPCION,
                 c.CATEGORIA, c.MONTO, c.ES_PRINCIPAL, c.PERMITE_NEGATIVOS,
                 c.ES_SALDO_DISPONIBLE, c.CREADO_EN, c.ACTUALIZADO_EN,
-                cat.CLAVE AS CATEGORIA_CLAVE
+                cat.CLAVE AS CATEGORIA_CLAVE,
+                $MONTO_APARTADO_SQL AS MONTO_APARTADO
             FROM CUENTAS c
             LEFT JOIN CATEGORIAS_CUENTAS cat ON cat.ID = c.CATEGORIA
             WHERE c.USUARIO_ID = ?
@@ -40,7 +41,8 @@ class CuentaDao(
                 c.ID, c.USUARIO_ID, c.CLAVE, c.NOMBRE, c.DESCRIPCION,
                 c.CATEGORIA, c.MONTO, c.ES_PRINCIPAL, c.PERMITE_NEGATIVOS,
                 c.ES_SALDO_DISPONIBLE, c.CREADO_EN, c.ACTUALIZADO_EN,
-                cat.CLAVE AS CATEGORIA_CLAVE
+                cat.CLAVE AS CATEGORIA_CLAVE,
+                $MONTO_APARTADO_SQL AS MONTO_APARTADO
             FROM CUENTAS c
             LEFT JOIN CATEGORIAS_CUENTAS cat ON cat.ID = c.CATEGORIA
             WHERE c.ID = ? AND c.USUARIO_ID = ?
@@ -59,7 +61,8 @@ class CuentaDao(
                 c.ID, c.USUARIO_ID, c.CLAVE, c.NOMBRE, c.DESCRIPCION,
                 c.CATEGORIA, c.MONTO, c.ES_PRINCIPAL, c.PERMITE_NEGATIVOS,
                 c.ES_SALDO_DISPONIBLE, c.CREADO_EN, c.ACTUALIZADO_EN,
-                cat.CLAVE AS CATEGORIA_CLAVE
+                cat.CLAVE AS CATEGORIA_CLAVE,
+                $MONTO_APARTADO_SQL AS MONTO_APARTADO
             FROM CUENTAS c
             LEFT JOIN CATEGORIAS_CUENTAS cat ON cat.ID = c.CATEGORIA
             WHERE c.USUARIO_ID = ? AND c.ES_PRINCIPAL = 1
@@ -142,6 +145,7 @@ class CuentaDao(
             esPrincipal = getInt(getColumnIndexOrThrow("ES_PRINCIPAL")) == 1,
             permiteNegativos = getInt(getColumnIndexOrThrow("PERMITE_NEGATIVOS")) == 1,
             esSaldoDisponible = getInt(getColumnIndexOrThrow("ES_SALDO_DISPONIBLE")) == 1,
+            montoApartado = getDouble(getColumnIndexOrThrow("MONTO_APARTADO")),
             creadoEn = getStringOrNull("CREADO_EN"),
             actualizadoEn = getStringOrNull("ACTUALIZADO_EN"),
         )
@@ -154,5 +158,22 @@ class CuentaDao(
 
     private fun now(): String {
         return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+    }
+
+    companion object {
+        /**
+         * Apartados pendientes de salida sobre la cuenta `c`.
+         * Los ya afectados al kardex no cuentan: el saldo contable ya los refleja.
+         */
+        private const val MONTO_APARTADO_SQL = """
+            (
+                SELECT COALESCE(SUM(s.MONTO), 0)
+                FROM CUENTAS_SALDOS s
+                INNER JOIN CUENTAS_SALDOS_ESTATUS e ON e.ID = s.ESTATUS
+                WHERE s.CUENTA = c.ID
+                  AND s.MOVIMIENTO IS NULL
+                  AND e.DIRECCION = -1
+            )
+        """
     }
 }

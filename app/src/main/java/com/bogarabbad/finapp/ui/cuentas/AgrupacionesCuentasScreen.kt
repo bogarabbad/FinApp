@@ -169,7 +169,7 @@ private fun TotalesAgrupaciones(
                         color = AzulOsnova,
                     )
                     Text(
-                        text = "Cuentas marcadas como disponibles",
+                        text = "Cuentas disponibles, menos apartados pendientes",
                         style = MaterialTheme.typography.labelSmall,
                         color = Niebla,
                     )

@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bogarabbad.finapp.data.backup.BackupRepository
 import com.bogarabbad.finapp.data.local.repository.CuentasRepository
 import com.bogarabbad.finapp.data.local.repository.DiarioRepository
 import com.bogarabbad.finapp.data.local.repository.MovimientosRepository
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
             planeadosRepository = PlaneadosRepository(app.database),
             presupuestosRepository = PresupuestosRepository(app.database),
             appSettings = app.appSettings,
+            backupRepository = BackupRepository(app, app.database, app.appSettings),
         )
 
         setContent {
