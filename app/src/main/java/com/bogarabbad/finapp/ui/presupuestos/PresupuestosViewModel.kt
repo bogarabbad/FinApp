@@ -3,6 +3,7 @@ package com.bogarabbad.finapp.ui.presupuestos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bogarabbad.finapp.data.local.model.Presupuesto
+import com.bogarabbad.finapp.data.local.model.ocurrencias
 import com.bogarabbad.finapp.data.local.repository.PlaneadosRepository
 import com.bogarabbad.finapp.data.local.repository.PresupuestosRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,13 +57,14 @@ class PresupuestosViewModel(
                 val planeados = planeadosRepository.list()
                 presupuestos.map { presupuesto ->
                     val delPresupuesto = planeados.filter { it.presupuestoId == presupuesto.id }
+                    val ocurrencias = delPresupuesto.ocurrencias()
                     PresupuestoListItem(
                         presupuesto = presupuesto,
                         planeados = delPresupuesto.size,
-                        totalSalidas = delPresupuesto
+                        totalSalidas = ocurrencias
                             .filter { it.direccion == -1 }
                             .sumOf { it.monto },
-                        totalEntradas = delPresupuesto
+                        totalEntradas = ocurrencias
                             .filter { it.direccion == 1 }
                             .sumOf { it.monto },
                     )

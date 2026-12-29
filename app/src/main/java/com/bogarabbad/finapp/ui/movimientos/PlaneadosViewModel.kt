@@ -42,10 +42,14 @@ data class PlaneadosUiState(
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
     val refreshNonce: Int = 0,
+    /** Se incrementa al guardar o eliminar, para avisar a quien abrió la pantalla. */
+    val mutationNonce: Int = 0,
 )
 
 class PlaneadosViewModel(
     private val repository: PlaneadosRepository,
+    /** Si no es nulo, solo lista y crea planeados de ese presupuesto. */
+    private val presupuestoId: Long? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlaneadosUiState())
     val uiState: StateFlow<PlaneadosUiState> = _uiState.asStateFlow()
@@ -59,7 +63,7 @@ class PlaneadosViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
                 Triple(
-                    repository.list(),
+                    presupuestoId?.let { repository.listByPresupuesto(it) } ?: repository.list(),
                     repository.listCategorias(),
                     repository.listPresupuestos(),
                 )
@@ -85,14 +89,15 @@ class PlaneadosViewModel(
         }
     }
 
-    fun startCreate() {
-        val presupuestoId = _uiState.value.presupuestos.firstOrNull()?.id
+    fun startCreate(fechaEstimada: String? = null) {
+        val presupuestoInicial = presupuestoId
+            ?: _uiState.value.presupuestos.firstOrNull()?.id
         _uiState.update {
             it.copy(
                 showEditor = true,
                 editing = PlaneadoEditorState(
-                    fechaEstimada = hoy(),
-                    presupuestoId = presupuestoId,
+                    fechaEstimada = fechaEstimada?.takeIf { f -> f.isNotBlank() } ?: hoy(),
+                    presupuestoId = presupuestoInicial,
                 ),
                 errorMessage = null,
             )
@@ -168,6 +173,7 @@ class PlaneadosViewModel(
                 )
             }.onSuccess {
                 dismissEditor()
+                _uiState.update { it.copy(mutationNonce = it.mutationNonce + 1) }
                 refresh()
             }.onFailure { error ->
                 _uiState.update {
@@ -180,7 +186,10 @@ class PlaneadosViewModel(
     fun delete(item: MovimientoPlaneado) {
         viewModelScope.launch {
             runCatching { repository.delete(item.id) }
-                .onSuccess { refresh() }
+                .onSuccess {
+                    _uiState.update { it.copy(mutationNonce = it.mutationNonce + 1) }
+                    refresh()
+                }
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(errorMessage = error.message ?: "No se pudo eliminar")

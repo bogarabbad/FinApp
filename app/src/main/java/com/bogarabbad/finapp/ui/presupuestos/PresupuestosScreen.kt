@@ -1,5 +1,8 @@
 package com.bogarabbad.finapp.ui.presupuestos
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +50,12 @@ fun PresupuestosScreen(
         @Suppress("DEPRECATION")
         NumberFormat.getCurrencyInstance(Locale("es", "MX"))
     }
+    val context = LocalContext.current
+    val detalleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) viewModel.refresh()
+    }
 
     CrudListScaffold(
         items = state.items,
@@ -64,7 +74,11 @@ fun PresupuestosScreen(
         PresupuestoRow(
             item = item,
             currency = currency,
-            onClick = { viewModel.startEdit(item.presupuesto) },
+            onClick = {
+                detalleLauncher.launch(
+                    PresupuestoDetalleActivity.intent(context, item.presupuesto.id),
+                )
+            },
             onDelete = { pendingDelete = item },
         )
     }
@@ -164,7 +178,7 @@ private fun PresupuestoRow(
 }
 
 @Composable
-private fun PresupuestoEditorSheet(
+internal fun PresupuestoEditorSheet(
     initial: PresupuestoEditorState,
     onDismiss: () -> Unit,
     onSave: (PresupuestoEditorState) -> Unit,

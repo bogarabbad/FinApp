@@ -11,14 +11,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,97 +27,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bogarabbad.finapp.data.local.model.MovimientoCategoria
 import com.bogarabbad.finapp.data.local.model.MovimientoPlaneado
 import com.bogarabbad.finapp.data.local.model.PeriodoPlaneado
 import com.bogarabbad.finapp.data.local.model.Presupuesto
-import com.bogarabbad.finapp.ui.components.CrudListScaffold
 import com.bogarabbad.finapp.ui.components.DateField
 import com.bogarabbad.finapp.ui.components.OsnovaAmount
 import com.bogarabbad.finapp.ui.components.OsnovaButton
 import com.bogarabbad.finapp.ui.components.OsnovaButtonStyle
-import com.bogarabbad.finapp.ui.components.OsnovaEmptyState
 import com.bogarabbad.finapp.ui.components.OsnovaFilterChip
 import com.bogarabbad.finapp.ui.components.OsnovaFormSheet
 import com.bogarabbad.finapp.ui.components.OsnovaPressableCard
 import com.bogarabbad.finapp.ui.components.amountTone
 import com.bogarabbad.finapp.ui.components.osnovaPress
-import java.text.NumberFormat
-import java.util.Locale
 
 @Composable
-fun PlaneadosScreen(
-    viewModel: PlaneadosViewModel,
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var pendingDelete by remember { mutableStateOf<MovimientoPlaneado?>(null) }
-    val currency = remember {
-        @Suppress("DEPRECATION")
-        NumberFormat.getCurrencyInstance(Locale("es", "MX"))
-    }
-
-    if (!state.isLoading && state.presupuestos.isEmpty()) {
-        OsnovaEmptyState(
-            title = "Falta un presupuesto",
-            message = "Crea un presupuesto antes de registrar movimientos planeados.",
-        )
-    } else {
-        CrudListScaffold(
-            items = state.items,
-            isLoading = state.isLoading,
-            errorMessage = state.errorMessage,
-            onClearError = viewModel::clearError,
-            onAddClick = viewModel::startCreate,
-            emptyTitle = "Sin planeados",
-            emptyMessage = "Agrega pagos o ingresos futuros para hacer forecast.",
-            itemKey = { it.id },
-            onRefresh = viewModel::refresh,
-            refreshNonce = state.refreshNonce,
-            canSwipeDelete = { true },
-            onSwipeDelete = { pendingDelete = it },
-        ) { item ->
-            PlaneadoRow(
-                item = item,
-                montoLabel = currency.format(item.monto),
-                onClick = { viewModel.startEdit(item) },
-                onDelete = { pendingDelete = item },
-            )
-        }
-    }
-
-    if (state.showEditor && state.editing != null && state.presupuestos.isNotEmpty()) {
-        PlaneadoEditorSheet(
-            initial = state.editing!!,
-            presupuestos = state.presupuestos,
-            categorias = state.categorias,
-            onDismiss = viewModel::dismissEditor,
-            onSave = viewModel::save,
-        )
-    }
-
-    pendingDelete?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Eliminar planeado") },
-            text = { Text("¿Eliminar \"${item.descripcion}\"?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.delete(item)
-                        pendingDelete = null
-                    },
-                ) { Text("Eliminar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") }
-            },
-        )
-    }
-}
-
-@Composable
-private fun PlaneadoRow(
+internal fun PlaneadoRow(
     item: MovimientoPlaneado,
     montoLabel: String,
     onClick: () -> Unit,
@@ -183,7 +106,7 @@ private fun PlaneadoRow(
 }
 
 @Composable
-private fun PlaneadoEditorSheet(
+internal fun PlaneadoEditorSheet(
     initial: PlaneadoEditorState,
     presupuestos: List<Presupuesto>,
     categorias: List<MovimientoCategoria>,

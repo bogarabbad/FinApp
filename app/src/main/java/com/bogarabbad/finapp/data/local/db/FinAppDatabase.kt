@@ -59,6 +59,50 @@ class FinAppDatabase private constructor(
         }
     }
 
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        if (!db.isReadOnly) {
+            repairMissingColumns(db)
+        }
+    }
+
+    /**
+     * Red de seguridad aditiva: si una BD quedó marcada con la versión actual pero
+     * sin una columna añadida por migración, la crea (sin tocar datos existentes).
+     */
+    private fun repairMissingColumns(db: SQLiteDatabase) {
+        ensureColumn(
+            db = db,
+            table = "MOVIMIENTO_PLANEADO",
+            column = "DIAS_PERIODO",
+            ddl = "ALTER TABLE MOVIMIENTO_PLANEADO ADD COLUMN DIAS_PERIODO INTEGER " +
+                "CHECK (DIAS_PERIODO IS NULL OR DIAS_PERIODO >= 1)",
+        )
+    }
+
+    private fun ensureColumn(
+        db: SQLiteDatabase,
+        table: String,
+        column: String,
+        ddl: String,
+    ) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIndex).equals(column, ignoreCase = true)) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (!exists) {
+            Log.w(TAG, "Falta columna $table.$column; añadiéndola (aditivo)")
+            db.execSQL(ddl)
+        }
+    }
+
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // No borrar ni recrear la BD: eso destruiría datos productivos.
         error(

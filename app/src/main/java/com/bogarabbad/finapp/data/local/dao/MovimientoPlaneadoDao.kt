@@ -18,7 +18,7 @@ class MovimientoPlaneadoDao(
             """
             SELECT
                 p.ID, p.USUARIO_ID, p.PRESUPUESTO, p.CATEGORIA, p.DIRECCION,
-                p.FECHA_ESTIMADA, p.MONTO, p.ES_RECURRENTE, p.PERIODO,
+                p.FECHA_ESTIMADA, p.MONTO, p.ES_RECURRENTE, p.PERIODO, p.DIAS_PERIODO,
                 p.CANTIDAD_PAGOS, p.DESCRIPCION, p.CREADO_EN, p.ACTUALIZADO_EN,
                 cat.NOMBRE AS CATEGORIA_NOMBRE,
                 pr.NOMBRE AS PRESUPUESTO_NOMBRE
@@ -44,7 +44,7 @@ class MovimientoPlaneadoDao(
             """
             SELECT
                 p.ID, p.USUARIO_ID, p.PRESUPUESTO, p.CATEGORIA, p.DIRECCION,
-                p.FECHA_ESTIMADA, p.MONTO, p.ES_RECURRENTE, p.PERIODO,
+                p.FECHA_ESTIMADA, p.MONTO, p.ES_RECURRENTE, p.PERIODO, p.DIAS_PERIODO,
                 p.CANTIDAD_PAGOS, p.DESCRIPCION, p.CREADO_EN, p.ACTUALIZADO_EN,
                 cat.NOMBRE AS CATEGORIA_NOMBRE,
                 pr.NOMBRE AS PRESUPUESTO_NOMBRE
@@ -67,7 +67,7 @@ class MovimientoPlaneadoDao(
             """
             SELECT
                 p.ID, p.USUARIO_ID, p.PRESUPUESTO, p.CATEGORIA, p.DIRECCION,
-                p.FECHA_ESTIMADA, p.MONTO, p.ES_RECURRENTE, p.PERIODO,
+                p.FECHA_ESTIMADA, p.MONTO, p.ES_RECURRENTE, p.PERIODO, p.DIAS_PERIODO,
                 p.CANTIDAD_PAGOS, p.DESCRIPCION, p.CREADO_EN, p.ACTUALIZADO_EN,
                 cat.NOMBRE AS CATEGORIA_NOMBRE,
                 pr.NOMBRE AS PRESUPUESTO_NOMBRE
